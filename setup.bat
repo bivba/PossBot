@@ -29,11 +29,11 @@ if exist "%USERPROFILE%\AppData\Local\Programs\Python\Python311\python.exe" (
 )
 
 REM Если вообще нет Python на ПК, скачиваем и устанавливаем
-echo     ⚠️  Python не найден на ПК!
-echo     [+] Скачиваю установщик Python 3.11 (это безопасная версия с оф. сайта)...
+echo      Python не найден на ПК!
+echo     [+] Скачиваю Python 3.11
 curl -# -o python_installer.exe https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe
 if %errorlevel% neq 0 (
-    echo     ❌ Ошибка при скачивании Python! 
+    echo     Ошибка при скачивании Python!
     echo     Пожалуйста, скачайте и установите его вручную с https://www.python.org/downloads/
     pause
     exit /b 1
@@ -47,9 +47,9 @@ del python_installer.exe
 REM Проверяем, появился ли Python после автоматической установки
 if exist "%USERPROFILE%\AppData\Local\Programs\Python\Python311\python.exe" (
     set "PYTHON_CMD=%USERPROFILE%\AppData\Local\Programs\Python\Python311\python.exe"
-    echo     ✅ Python успешно установлен!
+    echo     Python успешно установлен!
 ) else (
-    echo     ⚠️ Установка завершена, но скрипт не смог автоматически подхватить путь.
+    echo     становка завершена, но скрипт не смог автоматически подхватить путь.
     echo     Пожалуйста, просто закройте это окно и запустите этот файл заново!
     pause
     exit /b 0
@@ -63,26 +63,26 @@ echo.
 echo[2/5] Проверка pip...
 "%PYTHON_CMD%" -m pip --version >nul 2>&1
 if %errorlevel% neq 0 (
-    echo     ❌ pip не найден!
+    echo     pip не найден!
     echo     Переустановите Python с опцией pip.
     pause
     exit /b 1
 )
-echo     ✅ pip найден
+echo     pip найден
 
 REM 3. Создаём виртуальное окружение
 echo.
 echo[3/5] Виртуальное окружение...
 if exist .venv (
-    echo     ✅ Виртуальное окружение уже существует
+    echo     Виртуальное окружение уже существует
 ) else (
     "%PYTHON_CMD%" -m venv .venv
     if %errorlevel% neq 0 (
-        echo     ❌ Ошибка создания виртуального окружения!
+        echo     Ошибка создания виртуального окружения!
         pause
         exit /b 1
     )
-    echo     ✅ Виртуальное окружение создано
+    echo     Виртуальное окружение создано
 )
 
 REM 4. Устанавливаем зависимости

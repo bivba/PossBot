@@ -13,6 +13,15 @@ from config import config
 
 logger = logging.getLogger("music-bot.obs")
 
+# Корректное имя модуля пакета obs-websocket-py — "obswebsocket"
+try:
+    from obswebsocket import obsws, requests as obs_requests
+    _OBS_AVAILABLE = True
+except ImportError:  # пакет не установлен
+    obsws = None  # type: ignore[assignment]
+    obs_requests = None  # type: ignore[assignment]
+    _OBS_AVAILABLE = False
+
 
 class OBSController:
     """Управление OBS через obs-websocket-py (протокол v5, OBS 28+)."""
@@ -25,9 +34,15 @@ class OBSController:
 
     async def connect(self) -> None:
         """Подключается к OBS WebSocket."""
-        try:
-            from obswebsocketpy import obsws
+        if not _OBS_AVAILABLE:
+            logger.warning(
+                "obs-websocket-py не установлен. Управление OBS недоступно. "
+                "Установите: pip install obs-websocket-py"
+            )
+            self._connected = False
+            return
 
+        try:
             self._ws = obsws(
                 host=config.OBS_HOST,
                 port=config.OBS_PORT,
@@ -40,14 +55,14 @@ class OBSController:
                 config.OBS_HOST,
                 config.OBS_PORT,
             )
-        except ImportError:
-            logger.warning(
-                "obs-websocket-py не установлен. Управление OBS недоступно. "
-                "Установите: pip install obs-websocket-py"
-            )
-            self._connected = False
         except Exception:
-            logger.exception("Не удалось подключиться к OBS WebSocket")
+            logger.warning(
+                "Не удалось подключиться к OBS WebSocket (%s:%d). "
+                "Проверьте, что OBS запущен и WebSocket-сервер включён. "
+                "Работаем без управления OBS.",
+                config.OBS_HOST,
+                config.OBS_PORT,
+            )
             self._connected = False
             self._reconnect_task = asyncio.create_task(self._reconnect_loop())
 
@@ -77,13 +92,19 @@ class OBSController:
             except Exception:
                 logger.debug("Переподключение к OBS не удалось")
 
-    def _call(self, request_type: str, **kwargs) -> Any:
-        """Вызывает OBS WebSocket запрос."""
-        if not self._ws or not self._connected:
+    async def _call(self, request_type: str, **kwargs) -> Any:
+        """Вызывает OBS WebSocket запрос (синхронный вызов библиотеки — в executor'е,
+        чтобы не блокировать asyncio-цикл и не задерживать отправку команд в overlay)."""
+        if not self._ws or not self._connected or obs_requests is None:
             return None
+
+        def _do() -> Any:
+            request_cls = getattr(obs_requests, request_type)
+            return self._ws.call(request_cls(**kwargs))
+
         try:
-            result = self._ws.call(self._ws.request(request_type, kwargs))
-            return result
+            loop = asyncio.get_running_loop()
+            return await loop.run_in_executor(None, _do)
         except Exception:
             logger.debug("OBS запрос failed: %s", request_type)
             self._connected = False
@@ -93,9 +114,9 @@ class OBSController:
 
     async def get_current_scene(self) -> str | None:
         """Возвращает имя текущей сцены."""
-        result = self._call("GetCurrentProgramScene")
-        if result and hasattr(result, "data"):
-            return result.data.get("currentProgramSceneName")
+        result = await self._call("GetCurrentProgramScene")
+        if result is not None and hasattr(result, "datain"):
+            return result.datain.get("currentProgramSceneName")
         return None
 
     async def switch_to_music_scene(self) -> bool:
@@ -104,7 +125,7 @@ class OBSController:
         if current and current != config.OBS_MUSIC_SCENE:
             self._previous_scene = current
 
-        result = self._call("SetCurrentProgramScene", sceneName=config.OBS_MUSIC_SCENE)
+        result = await self._call("SetCurrentProgramScene", sceneName=config.OBS_MUSIC_SCENE)
         if result is not None:
             logger.info("Переключено на сцену: %s", config.OBS_MUSIC_SCENE)
             return True
@@ -115,7 +136,7 @@ class OBSController:
         if not self._previous_scene:
             return False
 
-        result = self._call(
+        result = await self._call(
             "SetCurrentProgramScene", sceneName=self._previous_scene
         )
         if result is not None:
@@ -128,6 +149,8 @@ class OBSController:
 
     async def on_track_start(self, track: Any) -> None:
         """Вызывается при начале воспроизведения — переключает на Music сцену."""
+        if not config.OBS_AUTO_SWITCH_SCENE:
+            return
         await self.switch_to_music_scene()
 
     async def on_track_end(self, track: Any) -> None:

@@ -68,8 +68,12 @@ async def main() -> None:
     obs_connected = obs_controller._connected
     if obs_connected:
         logger.info("✅ OBS Controller подключён")
-        queue_manager.on_track_start(obs_controller.on_track_start)
-        queue_manager.on_track_end(obs_controller.on_track_end)
+        if config.OBS_AUTO_SWITCH_SCENE:
+            queue_manager.on_track_start(obs_controller.on_track_start)
+            queue_manager.on_track_end(obs_controller.on_track_end)
+            logger.info("🎬 Автопереключение сцены OBS включено (сцена: %s)", config.OBS_MUSIC_SCENE)
+        else:
+            logger.info("🎬 Автопереключение сцены OBS выключено (OBS_AUTO_SWITCH_SCENE=false)")
     else:
         logger.warning("⚠️  OBS Controller не подключён — работаем без OBS")
 
@@ -89,9 +93,16 @@ async def main() -> None:
     await music_player.start()
     logger.info("✅ Music Player запущен")
 
-    # 6. GUI
+    # Событие завершения (создаём заранее, чтобы GUI мог его триггерить при закрытии окна)
     loop = asyncio.get_event_loop()
-    gui = MusicBotGUI(queue_manager, music_player, loop)
+    shutdown_event = asyncio.Event()
+
+    def request_shutdown() -> None:
+        """Потокобезопасно просим основной цикл завершиться (из GUI потока)."""
+        loop.call_soon_threadsafe(shutdown_event.set)
+
+    # 6. GUI
+    gui = MusicBotGUI(queue_manager, music_player, loop, on_shutdown=request_shutdown)
     gui.set_obs_status(obs_connected)
     gui.start_in_thread()  # GUI работает в отдельном потоке
     logger.info("✅ GUI запущен")
@@ -105,8 +116,6 @@ async def main() -> None:
     logger.info("✅ Twitch Bot инициализирован (bot_id=%s, prefix=!)", config.TWITCH_CHANNEL_ID)
 
     # --- Обработка завершения ---
-
-    shutdown_event = asyncio.Event()
 
     def signal_handler(sig, frame) -> None:
         logger.info("Получен сигнал завершения: %s", sig)
@@ -140,14 +149,15 @@ async def main() -> None:
 
     gui_update_task = asyncio.create_task(wait_and_update_gui())
 
-    # Периодически обновляем overlay статус в GUI
-    async def update_overlay_status() -> None:
-        """Периодически обновляет статус overlay в GUI."""
+    # Периодически обновляем статусы overlay и OBS в GUI
+    async def update_live_statuses() -> None:
+        """Периодически обновляет статусы overlay и OBS в GUI (отражает (пере)подключения)."""
         while True:
             await asyncio.sleep(3)
             gui.set_overlay_status(len(overlay_server._clients) > 0)
+            gui.set_obs_status(obs_controller._connected)
 
-    asyncio.create_task(update_overlay_status())
+    asyncio.create_task(update_live_statuses())
 
     try:
         await shutdown_event.wait()

@@ -763,13 +763,13 @@ class TwitchMusicBot(commands.Bot):
         logger.info(f"🚨 АКТИВИРОВАНА НАГРАДА! ID: {reward_id} | Текст: {payload.text}")
 
         # 2. ЕСЛИ СООБЩЕНИЕ ОТПРАВЛЕНО ЗА БАЛЛЫ
-        # if reward_id:
-        #     # Проверяем, совпадает ли ID награды с нашим в конфиге
-        #     # (Если в конфиге пока пусто "", реагируем на любую награду)
-        #     if reward_id == config.TWITCH_REWARD_ID:
-        #         user_name = payload.chatter.name if payload.chatter else "Unknown"
-        #         await self._process_song_request(payload.text, user_name, payload.chatter)
-        #         return  # Прерываем, чтобы не обрабатывать текст как обычную команду (!sr)
+        if reward_id:
+            # Проверяем, совпадает ли ID награды с нашим в конфиге
+            # (Если в конфиге пока пусто "", реагируем на любую награду)
+            if reward_id == config.TWITCH_REWARD_ID:
+                user_name = payload.chatter.name if payload.chatter else "Unknown"
+                await self._process_song_request(payload.text, user_name, payload.chatter)
+                return
 
         logger.debug(
             "[%s] %s: %s",

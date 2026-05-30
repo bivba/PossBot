@@ -30,6 +30,10 @@ class Config:
     OBS_PORT: int = int(os.getenv("OBS_PORT", "4455"))
     OBS_PASSWORD: str = os.getenv("OBS_PASSWORD", "")
     OBS_MUSIC_SCENE: str = os.getenv("OBS_MUSIC_SCENE", "Music")
+    # Автопереключение сцены OBS при старте трека. ВЫКЛ по умолчанию:
+    # включайте только если Browser Source находится в сцене OBS_MUSIC_SCENE,
+    # иначе переключение спрячет источник и оверлей перестанет играть.
+    OBS_AUTO_SWITCH_SCENE: bool = os.getenv("OBS_AUTO_SWITCH_SCENE", "false").strip().lower() in ("1", "true", "yes", "on")
 
     # Music Player (YouTube embed — без скачивания)
     MAX_SONG_DURATION: int = int(os.getenv("MAX_SONG_DURATION", "600"))
