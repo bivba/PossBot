@@ -1,0 +1,10 @@
+.env
+CLAUDE.md
+
+.venv
+.claude
+
+.tio.tokens.json
+__pycache__/
+*.db
+*.sqlite3

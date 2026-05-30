@@ -1,0 +1,308 @@
+/* ============================================
+   Twitch Music Bot — OBS Overlay Styles
+   Красивый overlay с анимацией для отображения
+   текущего трека и очереди
+   ============================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+    --bg-primary: rgba(15, 15, 20, 0.85);
+    --bg-secondary: rgba(25, 25, 35, 0.75);
+    --accent: #9146FF;
+    --accent-glow: rgba(145, 70, 255, 0.4);
+    --text-primary: #ffffff;
+    --text-secondary: rgba(255, 255, 255, 0.6);
+    --text-dim: rgba(255, 255, 255, 0.35);
+    --border: rgba(255, 255, 255, 0.08);
+    --success: #00E676;
+    --bar-color: #9146FF;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: transparent;
+    color: var(--text-primary);
+    overflow: hidden;
+    padding: 20px;
+}
+
+/* --- Main Overlay Container --- */
+
+.overlay {
+    position: relative;
+    max-width: 500px;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.overlay.hidden {
+    opacity: 0;
+    transform: translateY(20px);
+    pointer-events: none;
+}
+
+.overlay.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* --- Now Playing Card --- */
+
+.now-playing {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--bg-primary);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 20px;
+    position: relative;
+    overflow: hidden;
+}
+
+.now-playing::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: shimmer 3s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+}
+
+/* --- Music Bars Icon --- */
+
+.music-icon {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    background: rgba(145, 70, 255, 0.15);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 24px;
+}
+
+.bar {
+    width: 4px;
+    background: var(--bar-color);
+    border-radius: 2px;
+    transition: height 0.2s ease;
+}
+
+.playing .bar {
+    animation: equalize 1.2s ease-in-out infinite;
+}
+
+.paused .bar {
+    height: 6px !important;
+    animation: none;
+}
+
+.bar1 { height: 8px; animation-delay: 0s; }
+.bar2 { height: 16px; animation-delay: 0.2s; }
+.bar3 { height: 24px; animation-delay: 0.4s; }
+.bar4 { height: 12px; animation-delay: 0.1s; }
+.bar5 { height: 20px; animation-delay: 0.3s; }
+
+@keyframes equalize {
+    0%, 100% { height: 6px; }
+    25% { height: 20px; }
+    50% { height: 8px; }
+    75% { height: 24px; }
+}
+
+/* --- Track Info --- */
+
+.track-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--accent);
+    margin-bottom: 4px;
+}
+
+.title {
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+}
+
+.title.scrolling {
+    white-space: nowrap;
+    overflow: visible;
+    animation: scroll-text 12s linear infinite;
+}
+
+@keyframes scroll-text {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+}
+
+.requester {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+}
+
+.requester:empty {
+    display: none;
+}
+
+/* --- Queue Preview --- */
+
+.queue-preview {
+    margin-top: 8px;
+    background: var(--bg-secondary);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    max-height: 160px;
+    overflow: hidden;
+    transition: opacity 0.3s ease;
+}
+
+.queue-preview:empty {
+    display: none;
+}
+
+.queue-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+}
+
+.queue-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.queue-item + .queue-item {
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+}
+
+.queue-position {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    background: rgba(145, 70, 255, 0.2);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.queue-title {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.queue-requester {
+    font-size: 11px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+}
+
+.queue-more {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-align: center;
+    padding-top: 6px;
+}
+
+/* --- Track Change Animation --- */
+
+.track-enter {
+    animation: trackSlideIn 0.5s ease-out;
+}
+
+@keyframes trackSlideIn {
+    0% {
+        opacity: 0;
+        transform: translateX(-30px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.track-exit {
+    animation: trackSlideOut 0.3s ease-in forwards;
+}
+
+@keyframes trackSlideOut {
+    0% {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateX(30px);
+    }
+}
+
+/* --- Responsive --- */
+
+@media (max-width: 400px) {
+    .now-playing {
+        padding: 12px 14px;
+        gap: 12px;
+    }
+
+    .music-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .title {
+        font-size: 14px;
+    }
+}

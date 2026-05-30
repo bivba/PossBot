@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Bot Overlay</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="overlay" class="overlay hidden">
+        <div class="now-playing">
+            <div class="music-icon">
+                <div class="bars">
+                    <span class="bar bar1"></span>
+                    <span class="bar bar2"></span>
+                    <span class="bar bar3"></span>
+                    <span class="bar bar4"></span>
+                    <span class="bar bar5"></span>
+                </div>
+            </div>
+            <div class="track-info">
+                <div class="label">Сейчас играет</div>
+                <div class="title" id="track-title">—</div>
+                <div class="requester" id="track-requester"></div>
+            </div>
+        </div>
+        <div class="queue-preview" id="queue-preview">
+            <div class="queue-label">Очередь</div>
+            <div id="queue-list"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Bot — OBS Player</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: transparent;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* --- НОВАЯ ОБЕРТКА ПЛЕЕРА --- */
+        #player-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        #player-wrapper.visible {
+            opacity: 1;
+        }
+
+        #player-container {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* --- Now Playing Bar --- */
+        #now-playing-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transform: translateY(100%);
+            transition: transform 0.4s ease;
+        }
+
+        #now-playing-bar.visible {
+            transform: translateY(0);
+        }
+
+        .np-icon { flex-shrink: 0; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; }
+        .bars { display: flex; align-items: flex-end; gap: 2px; height: 20px; }
+        .bar { width: 3px; background: #9146FF; border-radius: 2px; }
+        .playing .bar { animation: eq 1s ease-in-out infinite; }
+        .paused .bar { height: 4px !important; animation: none; }
+        .bar1 { height: 6px; animation-delay: 0s; }
+        .bar2 { height: 14px; animation-delay: 0.15s; }
+        .bar3 { height: 20px; animation-delay: 0.3s; }
+        .bar4 { height: 10px; animation-delay: 0.1s; }
+
+        @keyframes eq { 0%, 100% { height: 4px; } 25% { height: 16px; } 50% { height: 6px; } 75% { height: 20px; } }
+
+        .np-info { flex: 1; min-width: 0; }
+        .np-label { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; color: #9146FF; }
+        .np-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .np-requester { font-size: 11px; color: rgba(255,255,255,0.5); }
+
+        /* --- Queue Preview --- */
+        #queue-preview {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 10px;
+            padding: 10px 14px;
+            min-width: 200px;
+            max-width: 280px;
+            opacity: 0;
+            transform: translateX(20px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        #queue-preview.visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .q-label { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; color: rgba(255,255,255,0.35); margin-bottom: 6px; }
+        .q-item { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12px; }
+        .q-num { width: 16px; height: 16px; background: rgba(145, 70, 255, 0.2); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #9146FF; flex-shrink: 0; }
+        .q-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255,255,255,0.8); }
+        .q-more { font-size: 10px; color: rgba(255,255,255,0.3); text-align: center; padding-top: 4px; }
+
+        /* --- Status indicator --- */
+        #status-container {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            color: rgba(255,255,255,0.4);
+            transition: opacity 0.5s ease;
+        }
+
+        #status-container.hidden { opacity: 0; pointer-events: none; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #444; }
+        .dot.connected { background: #00E676; }
+        .dot.disconnected { background: #FF5252; }
+    </style>
+</head>
+<body>
+
+    <!-- НОВАЯ ОБЕРТКА ВОКРУГ ПЛЕЕРА -->
+    <div id="player-wrapper">
+        <div id="player-container"></div>
+    </div>
+
+    <!-- Now Playing Bar -->
+    <div id="now-playing-bar">
+        <div class="np-icon">
+            <div class="bars paused" id="eq-bars">
+                <span class="bar bar1"></span>
+                <span class="bar bar2"></span>
+                <span class="bar bar3"></span>
+                <span class="bar bar4"></span>
+            </div>
+        </div>
+        <div class="np-info">
+            <div class="np-label">Сейчас играет</div>
+            <div class="np-title" id="np-title">—</div>
+            <div class="np-requester" id="np-requester"></div>
+        </div>
+    </div>
+
+    <!-- Queue Preview -->
+    <div id="queue-preview">
+        <div class="q-label">Очередь</div>
+        <div id="queue-list"></div>
+    </div>
+
+    <!-- Status -->
+    <div id="status-container">
+        <span class="dot disconnected" id="ws-dot"></span>
+        <span id="ws-status">подключение...</span>
+    </div>
+
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <script>
+    class OBSPlayer {
+        constructor() {
+            this.player = null;
+            this.ws = null;
+            this.reconnectDelay = 1000;
+            this.currentVideoId = null;
+            this.isPlayerReady = false;
+            this.volume = 80;
+
+            // DOM
+            this.playerWrapper = document.getElementById('player-wrapper'); // <-- Используем обертку!
+            this.npBar = document.getElementById('now-playing-bar');
+            this.npTitle = document.getElementById('np-title');
+            this.npRequester = document.getElementById('np-requester');
+            this.eqBars = document.getElementById('eq-bars');
+            this.queuePreview = document.getElementById('queue-preview');
+            this.queueList = document.getElementById('queue-list');
+            this.statusContainer = document.getElementById('status-container');
+            this.wsDot = document.getElementById('ws-dot');
+            this.wsStatus = document.getElementById('ws-status');
+
+            this.initYouTube();
+            this.connectWS();
+        }
+
+        initYouTube() {
+            window.onYouTubeIframeAPIReady = () => {
+                this.createPlayer();
+            };
+        }
+
+        createPlayer() {
+            this.player = new YT.Player('player-container', {
+                width: '100%',
+                height: '100%',
+                videoId: '',
+                playerVars: {
+                    autoplay: 1, controls: 0, disablekb: 1, fs: 0,
+                    modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1,
+                },
+                events: {
+                    onReady: (event) => this.onPlayerReady(event),
+                    onStateChange: (event) => this.onPlayerStateChange(event),
+                    onError: (event) => this.onPlayerError(event),
+                },
+            });
+        }
+
+        onPlayerReady(event) {
+            this.isPlayerReady = true;
+            this.setVolume(this.volume);
+            this.sendToWS({ type: 'player_ready' });
+        }
+
+        onPlayerStateChange(event) {
+            switch (event.data) {
+                case YT.PlayerState.PLAYING:
+                    this.eqBars.className = 'bars playing';
+                    this.playerWrapper.classList.add('visible');
+                    this.npBar.classList.add('visible');
+                    break;
+
+                case YT.PlayerState.PAUSED:
+                    this.eqBars.className = 'bars paused';
+                    break;
+
+                case YT.PlayerState.ENDED:
+                    this.eqBars.className = 'bars paused';
+                    this.sendToWS({ type: 'video_ended' });
+                    this.showIdle();
+                    break;
+            }
+        }
+
+        onPlayerError(event) {
+            const errors = { 2: 'Неверный ID', 5: 'HTML5 ошибка', 100: 'Не найдено', 101: 'Запрещено', 150: 'Запрещено' };
+            const msg = errors[event.data] || `Ошибка (${event.data})`;
+            this.sendToWS({ type: 'video_error', error: msg, code: event.data });
+            this.showIdle();
+        }
+
+        playVideo(videoId, track) {
+            if (!this.isPlayerReady || !this.player) {
+                setTimeout(() => this.playVideo(videoId, track), 500);
+                return;
+            }
+
+            this.currentVideoId = videoId;
+            this.player.loadVideoById(videoId);
+            this.player.setVolume(this.volume);
+
+            if (track) {
+                this.npTitle.textContent = track.display_name || track.title || 'Неизвестно';
+                this.npRequester.textContent = track.requester ? `заказ от ${track.requester}` : '';
+            }
+
+            this.playerWrapper.classList.add('visible');
+            this.npBar.classList.add('visible');
+        }
+
+        stopVideo() {
+            if (!this.isPlayerReady || !this.player) return;
+            this.player.stopVideo();
+            this.currentVideoId = null;
+            this.showIdle();
+        }
+
+        pauseVideo() { if (this.isPlayerReady && this.player) this.player.pauseVideo(); }
+        resumeVideo() { if (this.isPlayerReady && this.player) this.player.playVideo(); }
+
+        setVolume(vol) {
+            this.volume = vol;
+            if (this.isPlayerReady && this.player) this.player.setVolume(vol);
+        }
+
+        showIdle() {
+            this.playerWrapper.classList.remove('visible');
+            this.npBar.classList.remove('visible');
+            this.eqBars.className = 'bars paused';
+            this.npTitle.textContent = '—';
+            this.npRequester.textContent = '';
+        }
+
+        connectWS() {
+            const params = new URLSearchParams(window.location.search);
+            const port = params.get('wsPort') || '8765';
+
+            try { this.ws = new WebSocket(`ws://localhost:${port}`); }
+            catch (e) { this.scheduleReconnect(); return; }
+
+            this.ws.onopen = () => {
+                this.reconnectDelay = 1000;
+                this.wsDot.className = 'dot connected';
+                this.wsStatus.textContent = 'подключён';
+                this.statusContainer.classList.remove('hidden');
+
+                setTimeout(() => {
+                    this.statusContainer.classList.add('hidden');
+                }, 2000);
+            };
+
+            this.ws.onmessage = (event) => {
+                try { this.handleMessage(JSON.parse(event.data)); }
+                catch (e) { console.error(e); }
+            };
+
+            this.ws.onclose = () => {
+                this.wsDot.className = 'dot disconnected';
+                this.wsStatus.textContent = 'поиск связи...';
+                this.statusContainer.classList.remove('hidden');
+                this.scheduleReconnect();
+            };
+        }
+
+        scheduleReconnect() {
+            setTimeout(() => {
+                this.reconnectDelay = Math.min(this.reconnectDelay * 2, 15000);
+                this.connectWS();
+            }, this.reconnectDelay);
+        }
+
+        sendToWS(data) {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                this.ws.send(JSON.stringify(data));
+            } else {
+                console.warn("Попытка отправить данные, но WebSocket не подключен:", data);
+            }
+        }
+
+        handleMessage(msg) {
+            switch (msg.type) {
+                case 'play':
+                    this.playVideo(msg.video_id, msg.track);
+                    break;
+                case 'skip':
+                case 'stop':
+                    this.stopVideo();
+                    break;
+                case 'pause':
+                    this.pauseVideo();
+                    break;
+                case 'resume':
+                    this.resumeVideo();
+                    break;
+                case 'volume':
+                    this.setVolume(msg.value);
+                    break;
+                case 'state':
+                    if (msg.data) {
+                        this.updateQueue(msg.data.queue, msg.data.queue_length);
+                    }
+                    break;
+            }
+        }
+
+        updateQueue(queue, totalLength) {
+            if (!queue || queue.length === 0) {
+                this.queuePreview.classList.remove('visible');
+                return;
+            }
+
+            this.queuePreview.classList.add('visible');
+            this.queueList.innerHTML = '';
+
+            queue.slice(0, 3).forEach((item, i) => {
+                const div = document.createElement('div');
+                div.className = 'q-item';
+                const text = document.createElement('div');
+                text.textContent = item.display_name || item.title || 'Без названия';
+                div.innerHTML = `<span class="q-num">${i + 1}</span><span class="q-title">${text.innerHTML}</span>`;
+                this.queueList.appendChild(div);
+            });
+
+            if (totalLength > 3) {
+                const more = document.createElement('div');
+                more.className = 'q-more';
+                more.textContent = `+ ещё ${totalLength - 3}`;
+                this.queueList.appendChild(more);
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { window.obsPlayer = new OBSPlayer(); });
+    </script>
+</body>
+</html>
