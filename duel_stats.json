@@ -1,0 +1,119 @@
+{
+  "smetanyaa": {
+    "uses": 30,
+    "wins": 16,
+    "losses": 0,
+    "current_winstreak": 1,
+    "current_losestreak": 0,
+    "max_winstreak": 3,
+    "max_losestreak": 0
+  },
+  "minazukiayaya": {
+    "uses": 23,
+    "wins": 7,
+    "losses": 10,
+    "current_winstreak": 1,
+    "current_losestreak": 0,
+    "max_winstreak": 2,
+    "max_losestreak": 4
+  },
+  "sannihitoyama": {
+    "uses": 5,
+    "wins": 2,
+    "losses": 1,
+    "current_winstreak": 0,
+    "current_losestreak": 0,
+    "max_winstreak": 2,
+    "max_losestreak": 1
+  },
+  "pypy_vt": {
+    "uses": 4,
+    "wins": 1,
+    "losses": 2,
+    "current_winstreak": 0,
+    "current_losestreak": 0,
+    "max_winstreak": 1,
+    "max_losestreak": 2
+  },
+  "denkaha6ix": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_winstreak": 0,
+    "current_losestreak": 1,
+    "max_winstreak": 0,
+    "max_losestreak": 1
+  },
+  "sha1lysha1": {
+    "uses": 3,
+    "wins": 0,
+    "losses": 2,
+    "current_winstreak": 0,
+    "current_losestreak": 0,
+    "max_winstreak": 0,
+    "max_losestreak": 2
+  },
+  "wizz_wuzz": {
+    "uses": 32,
+    "wins": 10,
+    "losses": 11,
+    "current_winstreak": 0,
+    "current_losestreak": 2,
+    "max_winstreak": 5,
+    "max_losestreak": 3
+  },
+  "ak_cage": {
+    "uses": 2,
+    "wins": 1,
+    "losses": 0,
+    "current_winstreak": 1,
+    "current_losestreak": 0,
+    "max_winstreak": 1,
+    "max_losestreak": 0
+  },
+  "shaylushai483": {
+    "uses": 12,
+    "wins": 1,
+    "losses": 9,
+    "current_winstreak": 0,
+    "current_losestreak": 4,
+    "max_winstreak": 1,
+    "max_losestreak": 4
+  },
+  "bloodyslavgunsofbullshit": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_winstreak": 0,
+    "current_losestreak": 1,
+    "max_winstreak": 0,
+    "max_losestreak": 1
+  },
+  "percival_kk": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_winstreak": 0,
+    "current_losestreak": 1,
+    "max_winstreak": 0,
+    "max_losestreak": 1
+  },
+  "urei_sg": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_winstreak": 0,
+    "current_losestreak": 1,
+    "max_winstreak": 0,
+    "max_losestreak": 1
+  },
+  "exulan67up_vp_mp3g": {
+    "uses": 1,
+    "wins": 1,
+    "losses": 0,
+    "current_winstreak": 1,
+    "current_losestreak": 0,
+    "max_winstreak": 1,
+    "max_losestreak": 0
+  }
+}

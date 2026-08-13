@@ -18,6 +18,8 @@ from obs_controller import OBSController
 from overlay_server import OverlayServer, serve_overlay_http
 from twitch_bot import TwitchMusicBot
 from gui import MusicBotGUI
+from ai_agent import AIAgent
+from donation_alerts import DonationAlertsListener
 
 # Настройка логирования
 logging.basicConfig(
@@ -93,6 +95,13 @@ async def main() -> None:
     await music_player.start()
     logger.info("✅ Music Player запущен")
 
+    # 5.5. AI агент (общий для GUI и Twitch-бота)
+    ai_agent = AIAgent()
+    logger.info(
+        "✅ AI Agent инициализирован (%s)",
+        "активен" if ai_agent.available() else "выключен — нет OPENROUTER_API_KEY",
+    )
+
     # Событие завершения (создаём заранее, чтобы GUI мог его триггерить при закрытии окна)
     loop = asyncio.get_event_loop()
     shutdown_event = asyncio.Event()
@@ -102,7 +111,11 @@ async def main() -> None:
         loop.call_soon_threadsafe(shutdown_event.set)
 
     # 6. GUI
-    gui = MusicBotGUI(queue_manager, music_player, loop, on_shutdown=request_shutdown)
+    gui = MusicBotGUI(
+        queue_manager, music_player, loop,
+        on_shutdown=request_shutdown,
+        ai_agent=ai_agent,
+    )
     gui.set_obs_status(obs_connected)
     gui.start_in_thread()  # GUI работает в отдельном потоке
     logger.info("✅ GUI запущен")
@@ -112,8 +125,34 @@ async def main() -> None:
         queue_manager=queue_manager,
         music_player=music_player,
         obs_controller=obs_controller,
+        ai_agent=ai_agent,
     )
     logger.info("✅ Twitch Bot инициализирован (bot_id=%s, prefix=!)", config.TWITCH_CHANNEL_ID)
+
+    # 7.5. DonationAlerts — AI отвечает на донаты в чате
+    async def on_donation(d: dict) -> None:
+        username = d["username"]
+        ai_agent.note_donation(username, d["amount"], d["currency"], d["message"])
+        if not ai_agent.is_working():
+            return
+        # Ждём, чтобы алерт успел проиграться на стриме
+        await asyncio.sleep(config.DA_RESPONSE_DELAY)
+        reply = await ai_agent.respond_donation(
+            username, d["amount"], d["currency"], d["message"]
+        )
+        if reply:
+            await bot._send_chat(f"@{username} {reply}")
+            await overlay_server.show_donation_response(
+                username=username,
+                amount=d["amount"],
+                currency=d["currency"],
+                reply=reply,
+            )
+
+    donations = DonationAlertsListener(on_donation)
+    donations.start()
+    if donations.available():
+        logger.info("✅ DonationAlerts listener запущен (задержка ответа: %d сек)", config.DA_RESPONSE_DELAY)
 
     # --- Обработка завершения ---
 
@@ -132,7 +171,8 @@ async def main() -> None:
     logger.info("")
     logger.info("🚀 Запуск бота...")
     logger.info("")
-    logger.info("📌 Для OBS добавьте Browser Source: http://localhost:%d", config.OVERLAY_HTTP_PORT)
+    logger.info("📌 Для OBS добавьте Browser Source: http://127.0.0.1:%d", config.OVERLAY_HTTP_PORT)
+    logger.info("   (используйте 127.0.0.1, а не localhost — на Windows localhost может уходить в нерабочий IPv6)")
     logger.info("   (Это страница с YouTube плеером — видео воспроизводится прямо в OBS)")
     logger.info("")
 
@@ -151,11 +191,12 @@ async def main() -> None:
 
     # Периодически обновляем статусы overlay и OBS в GUI
     async def update_live_statuses() -> None:
-        """Периодически обновляет статусы overlay и OBS в GUI (отражает (пере)подключения)."""
+        """Периодически обновляет статусы overlay, OBS и AI в GUI (отражает (пере)подключения)."""
         while True:
             await asyncio.sleep(3)
             gui.set_overlay_status(len(overlay_server._clients) > 0)
             gui.set_obs_status(obs_controller._connected)
+            gui.set_ai_status(ai_agent.is_working())
 
     asyncio.create_task(update_live_statuses())
 
@@ -171,6 +212,18 @@ async def main() -> None:
     await music_player.stop()
     await obs_controller.disconnect()
     await overlay_server.stop()
+    await donations.stop()
+
+    # Агент-хранитель переносит события сессии в вики (если стрим не оффлайнился раньше)
+    try:
+        logger.info("AI: обновление вики канала по логу сессии...")
+        await asyncio.wait_for(ai_agent.update_wiki("закрытие приложения"), timeout=180)
+    except asyncio.TimeoutError:
+        logger.warning("AI: обновление вики не уложилось в 180 сек — прервано")
+    except Exception:
+        logger.exception("AI: ошибка обновления вики при завершении")
+
+    await ai_agent.stop()  # останавливает суммаризацию и сохраняет ai_memory.json
 
     bot_task.cancel()
     gui_update_task.cancel()

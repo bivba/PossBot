@@ -1,10 +1,22 @@
 .env
 CLAUDE.md
+AGENTS.md
+АРХИТЕКТУРА.md
 
 .venv
 .claude
 
-.tio.tokens.json
 __pycache__/
 *.db
 *.sqlite3
+
+# память AI-агента (досье на зрителей)
+ai_memory.json
+duel_stats.json
+
+# токены и секреты DonationAlerts — не коммитить!
+da_tokens.json
+.tio.tokens.json
+
+# LLM-вики канала (лор, ведётся агентом)
+ai_wiki/

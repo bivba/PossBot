@@ -105,6 +105,26 @@ class OverlayServer:
 
     # --- Broadcast методы ---
 
+    async def show_donation_response(
+        self,
+        username: str,
+        amount: str | int | float,
+        currency: str,
+        reply: str,
+    ) -> None:
+        """Show an AI donation reply in the dedicated OBS browser source."""
+        await self._broadcast({
+            "type": "donation_ai_response",
+            "data": {
+                "username": str(username),
+                "amount": str(amount),
+                "currency": str(currency),
+                "reply": str(reply),
+                "duration_ms": max(3000, config.DA_OVERLAY_DURATION * 1000),
+            },
+        })
+
+
     async def _broadcast(self, message: dict) -> None:
         """Рассылает сообщение всем подключённым overlay клиентам."""
         if not self._clients:
@@ -175,11 +195,38 @@ async def serve_overlay_http() -> None:
             content_type="application/json",
         )
 
+    async def handle_donation(request: web.Request) -> web.Response:
+        """Serve the transparent AI donation response scene for OBS."""
+        try:
+            content = (OVERLAY_DIR / "donation_scene.html").read_text("utf-8")
+            return web.Response(
+                text=content,
+                content_type="text/html",
+                headers={"Cache-Control": "no-store"},
+            )
+        except FileNotFoundError:
+            return web.Response(text="donation.html not found", status=404)
+
+    async def handle_donation_css(request: web.Request) -> web.FileResponse:
+        return web.FileResponse(OVERLAY_DIR / "donation.css")
+
+    async def handle_donation_js(request: web.Request) -> web.FileResponse:
+        return web.FileResponse(
+            OVERLAY_DIR / "donation_scene.js",
+            headers={"Cache-Control": "no-store"},
+        )
+
+
     app = web.Application()
     app.router.add_get("/", handle_player)
     app.router.add_get("/nowplaying", handle_nowplaying)
     app.router.add_get("/ws-config", handle_ws_config)
 
+    app.router.add_get("/donation", handle_donation)
+    app.router.add_get("/donation.css", handle_donation_css)
+    app.router.add_get("/donation.js", handle_donation_js)
+    app.router.add_get("/donation_scene.js", handle_donation_js)
+    app.router.add_static("/assets/", OVERLAY_DIR / "assets")
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", config.OVERLAY_HTTP_PORT)

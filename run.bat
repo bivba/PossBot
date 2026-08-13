@@ -2,6 +2,8 @@
 chcp 65001 >nul 2>&1
 title Twitch Bot
 
+cd /d "%~dp0"
+
 REM ============================================
 REM  Twitch Bot — Запуск на Windows
 REM ============================================
@@ -13,7 +15,7 @@ REM ============================================
 where git >nul 2>&1
 if %errorlevel% neq 0 (
     echo [!] Git не найден. Автообновление невозможно.
-    goto run_bot
+    goto check_environment
 )
 
 echo [1/2] Проверка обновлений...
@@ -30,7 +32,7 @@ for /f "usebackq tokens=*" %%b in (`git rev-parse origin/master`) do set "REMOTE
 REM Сравниваем хеши
 if "%LOCAL_HASH%"=="%REMOTE_HASH%" (
     echo [OK] У вас установлена последняя версия кода.
-    goto run_bot
+    goto check_environment
 ) else (
     echo [!] Найдено обновление! Устанавливаю...
 
@@ -49,7 +51,7 @@ if "%LOCAL_HASH%"=="%REMOTE_HASH%" (
     exit
 )
 
-cd /d "%~dp0"
+:check_environment
 
 REM Проверяем .env
 if not exist .env (
@@ -66,70 +68,22 @@ if not exist .env (
     exit /b 1
 )
 
-REM Проверяем Python
-where python >nul 2>&1
-if %errorlevel% neq 0 (
-    echo.
-    echo    Python не найден!
-    echo.
-    echo   Установите Python 3.10+ с https://www.python.org/downloads/
-    echo   При установке отметьте "Add Python to PATH"
-    echo.
-    pause
-    exit /b 1
-)
-
-echo.
-echo   Проверка Python...
-python --version
-
-REM Виртуальное окружение
-if not exist .venv (
-    echo.
-    echo     Виртуальное окружение не найдено. Создаю...
-    echo.
-    python -m venv .venv
-    if %errorlevel% neq 0 (
-        echo.
-        echo    Ошибка создания виртуального окружения!
-        echo   Попробуйте: python -m venv .venv
-        echo.
-        pause
-        exit /b 1
-    )
-    echo    Виртуальное окружение создано
-    echo.
-    echo   Установка зависимостей...
-    call .venv\Scripts\activate.bat
-    pip install -r requirements.txt
-    if %errorlevel% neq 0 (
-        echo.
-        echo    Ошибка установки зависимостей!
-        echo.
-        pause
-        exit /b 1
-    )
-    echo    Зависимости установлены
-) else (
-    call .venv\Scripts\activate.bat
-)
-
-REM Проверяем yt-dlp
-where yt-dlp >nul 2>&1
-if %errorlevel% neq 0 (
-    echo.
-    echo     yt-dlp не найден в PATH. Устанавливаю...
-    pip install yt-dlp
-)
-
 :run_bot
 echo.
 echo   Запуск Twitch Bot...
 echo.
 
-if exist .venv\Scripts\activate.bat call .venv\Scripts\activate.bat
+if not exist ".venv\Scripts\python.exe" (
+    echo   Virtual environment was not found.
+    echo   Run setup.bat first.
+    echo.
+    pause
+    exit /b 1
+)
 
-python main.py
+call ".venv\Scripts\activate.bat"
+
+".venv\Scripts\python.exe" main.py
 
 if %errorlevel% neq 0 (
     echo.

@@ -1,151 +1,92 @@
 @echo off
+setlocal
 chcp 65001 >nul 2>&1
-title Twitch Music Bot — Установка
-
-REM ============================================
-REM  Twitch Music Bot — Первый запуск / Установка
-REM ============================================
+title Twitch Music Bot - Setup
 
 cd /d "%~dp0"
 
 echo.
-echo  Установка 
+echo   Twitch Bot - setup
 echo.
 
-REM 1. Проверяем Python
-echo   [1/5] Проверка Python...
-set "PYTHON_CMD=python"
-where python >nul 2>&1
-if %errorlevel% equ 0 goto python_found
+REM 1. Find uv or install it with the official installer.
+echo   [1/3] Checking uv...
+set "UV_CMD=uv"
+where uv >nul 2>&1
+if not errorlevel 1 goto uv_found
 
-REM Если python не найден в PATH, ищем его в стандартной папке (вдруг не добавлен в PATH)
-if exist "%USERPROFILE%\AppData\Local\Programs\Python\Python3.11\python.exe" (
-    set "PYTHON_CMD=%USERPROFILE%\AppData\Local\Programs\Python\Python3.11\python.exe"
-    goto python_found
-)
-if exist "%USERPROFILE%\AppData\Local\Programs\Python\Python311\python.exe" (
-    set "PYTHON_CMD=%USERPROFILE%\AppData\Local\Programs\Python\Python311\python.exe"
-    goto python_found
+set "UV_INSTALL_DIR=%USERPROFILE%\.local\bin"
+if exist "%UV_INSTALL_DIR%\uv.exe" (
+    set "UV_CMD=%UV_INSTALL_DIR%\uv.exe"
+    goto uv_found
 )
 
-REM Если вообще нет Python на ПК, скачиваем и устанавливаем
-echo      Python не найден на ПК!
-echo     [+] Скачиваю Python 3.11
-curl -# -o python_installer.exe https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe
-if %errorlevel% neq 0 (
-    echo     Ошибка при скачивании Python!
-    echo     Пожалуйста, скачайте и установите его вручную с https://www.python.org/downloads/
+echo          uv was not found. Installing uv...
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "$env:UV_INSTALL_DIR = '%UV_INSTALL_DIR%'; irm https://astral.sh/uv/install.ps1 | iex"
+if errorlevel 1 (
+    echo.
+    echo   ERROR: Failed to install uv.
+    echo   Install it manually: https://docs.astral.sh/uv/getting-started/installation/
     pause
     exit /b 1
 )
 
-echo     [+] Выполняется тихая установка Python (подождите 1-2 минуты)...
-REM Запуск тихой установки (без галочек), для текущего пользователя, с добавлением в PATH
-start /wait "" python_installer.exe /quiet InstallAllUsers=0 PrependPath=1 Include_test=0 Include_doc=0 Include_pip=1
-del python_installer.exe
-
-REM Проверяем, появился ли Python после автоматической установки
-if exist "%USERPROFILE%\AppData\Local\Programs\Python\Python311\python.exe" (
-    set "PYTHON_CMD=%USERPROFILE%\AppData\Local\Programs\Python\Python311\python.exe"
-    echo     Python успешно установлен!
-) else (
-    echo     становка завершена, но скрипт не смог автоматически подхватить путь.
-    echo     Пожалуйста, просто закройте это окно и запустите этот файл заново!
-    pause
-    exit /b 0
-)
-
-:python_found
-for /f "tokens=*" %%v in ('"%PYTHON_CMD%" --version') do echo     ✅ %%v
-
-REM 2. Проверяем pip
-echo.
-echo[2/5] Проверка pip...
-"%PYTHON_CMD%" -m pip --version >nul 2>&1
-if %errorlevel% neq 0 (
-    echo     pip не найден!
-    echo     Переустановите Python с опцией pip.
+if not exist "%UV_INSTALL_DIR%\uv.exe" (
+    echo.
+    echo   ERROR: uv was installed, but uv.exe could not be found.
     pause
     exit /b 1
 )
-echo     pip найден
+set "UV_CMD=%UV_INSTALL_DIR%\uv.exe"
 
-REM 3. Создаём виртуальное окружение
-echo.
-echo[3/5] Виртуальное окружение...
-if exist .venv (
-    echo     Виртуальное окружение уже существует
-) else (
-    "%PYTHON_CMD%" -m venv .venv
-    if %errorlevel% neq 0 (
-        echo     Ошибка создания виртуального окружения!
-        pause
-        exit /b 1
-    )
-    echo     Виртуальное окружение создано
-)
+:uv_found
+"%UV_CMD%" --version
 
-REM 4. Устанавливаем зависимости
+REM 2. Sync the project from pyproject.toml and uv.lock.
 echo.
-echo   [4/5] Установка Python-пакетов...
-call .venv\Scripts\activate.bat
-pip install -r requirements.txt
-if %errorlevel% neq 0 (
-    echo     ❌ Ошибка установки зависимостей!
+echo   [2/3] Syncing the project environment...
+if not exist "pyproject.toml" (
+    echo   ERROR: pyproject.toml was not found.
     pause
     exit /b 1
 )
-echo     ✅ Пакеты установлены
-
-REM Проверяем yt-dlp отдельно
-where yt-dlp >nul 2>&1
-if %errorlevel% neq 0 (
-    echo     ⚠️  yt-dlp не найден, устанавливаю...
-    pip install yt-dlp
+if not exist "uv.lock" (
+    echo   ERROR: uv.lock was not found.
+    pause
+    exit /b 1
 )
 
-REM 5. Проверяем .env файл
+"%UV_CMD%" sync --locked --managed-python --python 3.12
+if errorlevel 1 (
+    echo.
+    echo   ERROR: Failed to sync dependencies from uv.lock.
+    pause
+    exit /b 1
+)
+if not exist ".venv\Scripts\python.exe" (
+    echo.
+    echo   ERROR: uv did not create .venv correctly.
+    pause
+    exit /b 1
+)
+echo          Environment synced from uv.lock.
+
+REM 3. Create the local config from the example when needed.
 echo.
-echo   [5/5] Проверка конфигурации...
-if exist .env (
-    echo     ✅ .env файл найден
+echo   [3/3] Checking configuration...
+if exist ".env" (
+    echo          .env found.
+) else if exist ".env.example" (
+    copy /y ".env.example" ".env" >nul
+    echo          Created .env from .env.example.
+    echo          IMPORTANT: Edit .env and fill in your Twitch settings.
 ) else (
-    if exist .env.example (
-        echo     ⚠️  .env файл не найден!
-        echo     Копирую .env.example → .env ...
-        copy .env.example .env >nul
-        echo     ✅ Файл .env создан из шаблона
-        echo.
-        echo     ⚠️  ВАЖНО: Отредактируйте .env и заполните настройки!
-        echo     Откройте файл .env в любом текстовом редакторе и укажите:
-        echo       - TWITCH_BOT_NICK
-        echo       - TWITCH_OAUTH_TOKEN
-        echo       - TWITCH_CLIENT_ID
-        echo       - TWITCH_CLIENT_SECRET
-        echo       - TWITCH_CHANNEL
-        echo       - TWITCH_CHANNEL_ID
-        echo       - TWITCH_REWARD_ID
-    ) else (
-        echo     ❌ .env.example не найден!
-    )
+    echo          WARNING: .env.example was not found.
 )
 
 echo.
-echo   ════════════════════════════════════════════════
-echo.
-echo   ✅ Установка завершена!
-echo.
-echo   Следующие шаги:
-echo.
-echo   1. Отредактируйте .env файл с вашими настройками Twitch/OBS
-echo.
-echo   2. В OBS добавьте Browser Source:
-echo      URL: http://localhost:8766
-echo      (Это страница с YouTube плеером для стрима)
-echo.
-echo   3. Запустите бота:
-echo      run.bat
-echo.
-echo   ════════════════════════════════════════════════
+echo   Setup complete.
+echo   Edit .env if necessary, then run run.bat.
 echo.
 pause
+endlocal

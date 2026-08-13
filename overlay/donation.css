@@ -1,0 +1,353 @@
+:root {
+    --violet: #9b6cff;
+    --cyan: #43dcff;
+    --ink: rgba(11, 9, 25, 0.93);
+    --text: #ffffff;
+    --muted: rgba(235, 230, 255, 0.72);
+    --image-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --card-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: transparent;
+}
+
+body {
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    color: var(--text);
+}
+
+.donation-scene {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(48px, 8vh, 100px);
+    width: min(1120px, calc(100vw - 80px));
+    min-height: 390px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    isolation: isolate;
+}
+
+.donation-scene.is-hidden {
+    visibility: hidden;
+}
+
+.response-card {
+    position: absolute;
+    left: 0;
+    bottom: 18px;
+    width: min(820px, calc(100% - 260px));
+    min-height: 238px;
+    display: flex;
+    align-items: center;
+    padding: 42px 210px 42px 54px;
+    overflow: hidden;
+    border: 1px solid rgba(190, 158, 255, 0.26);
+    border-radius: 36px;
+    background:
+        radial-gradient(circle at 92% 5%, rgba(74, 221, 255, 0.15), transparent 36%),
+        linear-gradient(135deg, rgba(31, 22, 62, 0.97), var(--ink));
+    box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.44),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(22px);
+    opacity: 0;
+    transform: translate3d(-50px, 18px, 0) scale(0.96);
+}
+
+.accent-line {
+    position: absolute;
+    inset: 34px auto 34px 22px;
+    width: 5px;
+    border-radius: 99px;
+    background: linear-gradient(var(--cyan), var(--violet));
+    box-shadow: 0 0 24px rgba(112, 117, 255, 0.7);
+    transform: scaleY(0);
+    transform-origin: bottom;
+}
+
+.copy {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+}
+
+.eyebrow,
+.donor-line,
+.reply {
+    opacity: 0;
+    transform: translateY(18px);
+}
+
+.eyebrow {
+    margin-bottom: 10px;
+    color: var(--cyan);
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.donor-line {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 18px;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.donor-name {
+    max-width: 420px;
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dot {
+    color: var(--violet);
+}
+
+.amount {
+    color: #d8c9ff;
+}
+
+.reply {
+    display: -webkit-box;
+    max-width: 590px;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: clamp(24px, 2vw, 34px);
+    font-weight: 750;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+}
+
+.reply {
+    display: block;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+}
+
+.reply.is-long {
+    font-size: clamp(21px, 1.55vw, 27px);
+    text-wrap: pretty;
+}
+
+.reply.is-very-long {
+    font-size: clamp(18px, 1.25vw, 22px);
+    line-height: 1.2;
+}
+
+.shine {
+    position: absolute;
+    inset: -70% auto -70% -32%;
+    width: 22%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+    transform: rotate(16deg);
+}
+
+.mascot-wrap {
+    position: absolute;
+    right: 14px;
+    bottom: 0;
+    z-index: 4;
+    width: 390px;
+    height: 390px;
+    opacity: 0;
+    transform: translate3d(95px, 28px, 0) rotate(7deg) scale(0.72);
+    transform-origin: 60% 80%;
+}
+
+.mascot {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 26px 32px rgba(0, 0, 0, 0.42));
+}
+
+.mascot-glow {
+    position: absolute;
+    left: 24%;
+    top: 26%;
+    width: 58%;
+    height: 58%;
+    border-radius: 50%;
+    background: rgba(112, 77, 255, 0.52);
+    filter: blur(54px);
+}
+
+.ambient {
+    position: absolute;
+    z-index: -1;
+    border-radius: 50%;
+    opacity: 0;
+    filter: blur(62px);
+}
+
+.ambient-one {
+    right: 5%;
+    bottom: 2%;
+    width: 310px;
+    height: 180px;
+    background: rgba(97, 62, 235, 0.3);
+}
+
+.ambient-two {
+    left: 18%;
+    bottom: 0;
+    width: 380px;
+    height: 120px;
+    background: rgba(33, 196, 255, 0.12);
+}
+
+.donation-scene.is-active .response-card {
+    animation: card-in 760ms var(--card-ease-out) forwards;
+}
+
+.donation-scene.is-active .accent-line {
+    animation: accent-in 620ms 230ms var(--card-ease-out) forwards;
+}
+
+.donation-scene.is-active .eyebrow {
+    animation: text-in 520ms 250ms var(--card-ease-out) forwards;
+}
+
+.donation-scene.is-active .donor-line {
+    animation: text-in 540ms 340ms var(--card-ease-out) forwards;
+}
+
+.donation-scene.is-active .reply {
+    animation: text-in 620ms 440ms var(--card-ease-out) forwards;
+}
+
+.donation-scene.is-active .mascot-wrap {
+    animation: mascot-in 980ms 120ms var(--image-ease-out) forwards;
+}
+
+.donation-scene.is-active .ambient {
+    animation: ambient-in 800ms 150ms ease-out forwards;
+}
+
+.donation-scene.is-active .shine {
+    animation: shine 900ms 720ms ease-out forwards;
+}
+
+.donation-scene.is-exiting .response-card {
+    animation: card-out 560ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.donation-scene.is-exiting .mascot-wrap {
+    animation: mascot-out 520ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.donation-scene.is-exiting .ambient {
+    animation: fade-out 420ms ease-in forwards;
+}
+
+@keyframes card-in {
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes accent-in {
+    to { transform: scaleY(1); }
+}
+
+@keyframes text-in {
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes mascot-in {
+    0% { opacity: 0; transform: translate3d(95px, 28px, 0) rotate(7deg) scale(0.72); }
+    72% { opacity: 1; transform: translate3d(-8px, -3px, 0) rotate(-1deg) scale(1.025); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0) scale(1); }
+}
+
+@keyframes ambient-in {
+    to { opacity: 1; }
+}
+
+@keyframes shine {
+    to { left: 124%; }
+}
+
+@keyframes card-out {
+    from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    to { opacity: 0; transform: translate3d(-38px, 14px, 0) scale(0.97); }
+}
+
+@keyframes mascot-out {
+    from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    to { opacity: 0; transform: translate3d(72px, 16px, 0) rotate(5deg) scale(0.86); }
+}
+
+@keyframes fade-out {
+    to { opacity: 0; }
+}
+
+.connection-state {
+    position: fixed;
+    right: 18px;
+    bottom: 14px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 99px;
+    background: rgba(10, 8, 20, 0.72);
+    color: var(--muted);
+    font-size: 12px;
+    opacity: 0;
+    transition: opacity 180ms ease;
+}
+
+.connection-state.is-visible {
+    opacity: 1;
+}
+
+@media (max-width: 900px) {
+    .donation-scene {
+        width: calc(100vw - 36px);
+    }
+
+    .response-card {
+        width: calc(100% - 155px);
+        min-height: 210px;
+        padding: 32px 120px 32px 38px;
+        border-radius: 28px;
+    }
+
+    .mascot-wrap {
+        right: -20px;
+        width: 300px;
+        height: 300px;
+    }
+
+    .reply {
+        font-size: clamp(20px, 4vw, 28px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 1ms !important;
+        animation-delay: 0ms !important;
+    }
+}

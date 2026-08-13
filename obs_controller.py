@@ -31,6 +31,10 @@ class OBSController:
         self._connected = False
         self._reconnect_task: asyncio.Task | None = None
         self._previous_scene: str | None = None
+        # Принудительно используем IPv4-loopback: на Windows "localhost" может
+        # резолвиться в IPv6 (::1), и если IPv6-loopback не работает, подключение
+        # падает с WinError 10013. 127.0.0.1 надёжнее.
+        self._host = "127.0.0.1" if str(config.OBS_HOST).strip().lower() in ("localhost", "::1", "") else config.OBS_HOST
 
     async def connect(self) -> None:
         """Подключается к OBS WebSocket."""
@@ -44,7 +48,7 @@ class OBSController:
 
         try:
             self._ws = obsws(
-                host=config.OBS_HOST,
+                host=self._host,
                 port=config.OBS_PORT,
                 password=config.OBS_PASSWORD,
             )
@@ -52,7 +56,7 @@ class OBSController:
             self._connected = True
             logger.info(
                 "Подключено к OBS WebSocket: %s:%d",
-                config.OBS_HOST,
+                self._host,
                 config.OBS_PORT,
             )
         except Exception:
@@ -60,7 +64,7 @@ class OBSController:
                 "Не удалось подключиться к OBS WebSocket (%s:%d). "
                 "Проверьте, что OBS запущен и WebSocket-сервер включён. "
                 "Работаем без управления OBS.",
-                config.OBS_HOST,
+                self._host,
                 config.OBS_PORT,
             )
             self._connected = False

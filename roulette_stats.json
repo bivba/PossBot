@@ -1,16 +1,16 @@
 {
   "smetanyaa": {
-    "uses": 12,
-    "wins": 0,
-    "losses": 12,
-    "current_losestreak": 12,
-    "max_losestreak": 12
+    "uses": 47,
+    "wins": 2,
+    "losses": 45,
+    "current_losestreak": 0,
+    "max_losestreak": 36
   },
   "minazukiayaya": {
-    "uses": 44,
+    "uses": 47,
     "wins": 1,
-    "losses": 43,
-    "current_losestreak": 0,
+    "losses": 46,
+    "current_losestreak": 3,
     "max_losestreak": 43
   },
   "otbitosss": {
@@ -21,18 +21,18 @@
     "max_losestreak": 1
   },
   "bloodyslavgunsofbullshit": {
-    "uses": 1,
-    "wins": 0,
-    "losses": 1,
-    "current_losestreak": 1,
-    "max_losestreak": 1
+    "uses": 4,
+    "wins": 1,
+    "losses": 3,
+    "current_losestreak": 2,
+    "max_losestreak": 2
   },
   "wizz_wuzz": {
-    "uses": 1,
+    "uses": 2,
     "wins": 0,
-    "losses": 1,
-    "current_losestreak": 1,
-    "max_losestreak": 1
+    "losses": 2,
+    "current_losestreak": 2,
+    "max_losestreak": 2
   },
   "idleinsane": {
     "uses": 3,
@@ -56,25 +56,25 @@
     "max_losestreak": 1
   },
   "denkaha6ix": {
-    "uses": 2,
-    "wins": 0,
-    "losses": 2,
-    "current_losestreak": 2,
-    "max_losestreak": 2
+    "uses": 27,
+    "wins": 1,
+    "losses": 26,
+    "current_losestreak": 18,
+    "max_losestreak": 18
   },
   "furrysniffer39": {
-    "uses": 25,
+    "uses": 28,
     "wins": 1,
-    "losses": 24,
-    "current_losestreak": 3,
+    "losses": 27,
+    "current_losestreak": 6,
     "max_losestreak": 21
   },
   "vergil_cha1r": {
-    "uses": 30,
+    "uses": 32,
     "wins": 0,
-    "losses": 30,
-    "current_losestreak": 30,
-    "max_losestreak": 30
+    "losses": 32,
+    "current_losestreak": 32,
+    "max_losestreak": 32
   },
   "percival_kk": {
     "uses": 34,
@@ -91,10 +91,66 @@
     "max_losestreak": 1
   },
   "sha1lysha1": {
-    "uses": 2,
-    "wins": 1,
+    "uses": 10,
+    "wins": 2,
+    "losses": 8,
+    "current_losestreak": 1,
+    "max_losestreak": 6
+  },
+  "satik_o": {
+    "uses": 31,
+    "wins": 2,
+    "losses": 29,
+    "current_losestreak": 22,
+    "max_losestreak": 22
+  },
+  "baby_getto": {
+    "uses": 1,
+    "wins": 0,
     "losses": 1,
-    "current_losestreak": 0,
+    "current_losestreak": 1,
+    "max_losestreak": 1
+  },
+  "cursagektora": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_losestreak": 1,
+    "max_losestreak": 1
+  },
+  "thebeginningortherest": {
+    "uses": 2,
+    "wins": 0,
+    "losses": 2,
+    "current_losestreak": 2,
+    "max_losestreak": 2
+  },
+  "sannihitoyama": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_losestreak": 1,
+    "max_losestreak": 1
+  },
+  "shikat0s": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_losestreak": 1,
+    "max_losestreak": 1
+  },
+  "pypy_vt": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_losestreak": 1,
+    "max_losestreak": 1
+  },
+  "sunbro_l33t": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_losestreak": 1,
     "max_losestreak": 1
   }
 }

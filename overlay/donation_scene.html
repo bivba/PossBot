@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI Donation Response</title>
+    <link rel="stylesheet" href="/donation.css">
+</head>
+<body>
+    <main id="donation-scene" class="donation-scene is-hidden" aria-hidden="true">
+        <div class="ambient ambient-one"></div>
+        <div class="ambient ambient-two"></div>
+
+        <section class="response-card" aria-live="polite">
+            <div class="accent-line"></div>
+            <div class="copy">
+                <div class="eyebrow">AI &#1086;&#1090;&#1074;&#1077;&#1095;&#1072;&#1077;&#1090; &#1085;&#1072; &#1076;&#1086;&#1085;&#1072;&#1090;</div>
+                <div class="donor-line">
+                    <span id="donor-name" class="donor-name"></span>
+                    <span class="dot">&bull;</span>
+                    <span id="donation-amount" class="amount"></span>
+                </div>
+                <p id="ai-reply" class="reply"></p>
+            </div>
+            <div class="shine"></div>
+        </section>
+
+        <div class="mascot-wrap" aria-hidden="true">
+            <div class="mascot-glow"></div>
+            <img class="mascot" src="/assets/donation-ai-mascot.png" alt="" draggable="false">
+        </div>
+    </main>
+
+    <div id="connection-state" class="connection-state">Connecting...</div>
+    <script src="/donation_scene.js"></script>
+</body>
+</html>

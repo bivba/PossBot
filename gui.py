@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import subprocess
 import sys
 import threading
@@ -35,6 +34,7 @@ from config import config
 if TYPE_CHECKING:
     from queue_manager import QueueManager, Track
     from music_player import MusicPlayer
+    from ai_agent import AIAgent
 
 logger = logging.getLogger("music-bot.gui")
 
@@ -64,16 +64,19 @@ class MusicBotGUI:
         music_player: MusicPlayer,
         loop: asyncio.AbstractEventLoop,
         on_shutdown: Callable[[], None] | None = None,
+        ai_agent: "AIAgent | None" = None,
     ) -> None:
         self._queue = queue_manager
         self._player = music_player
         self._loop = loop  # asyncio event loop (работает в другом потоке)
         self._on_shutdown = on_shutdown
+        self._ai_agent = ai_agent
 
         # Флаги подключения
         self._twitch_connected = False
         self._obs_connected = False
         self._overlay_connected = False
+        self._ai_working = ai_agent.is_working() if ai_agent else False
 
         # Регистрируем callbacks очереди
         self._queue.on_track_start(self._on_track_start)
@@ -136,11 +139,9 @@ class MusicBotGUI:
                 logger.exception("Ошибка при вызове on_shutdown")
 
         # 2. Страховка: если корректное завершение зависнет — добиваем процесс
-        def _force_exit() -> None:
-            time.sleep(6.0)
-            os._exit(0)
 
-        threading.Thread(target=_force_exit, daemon=True).start()
+        # The main asyncio loop now completes graceful shutdown and caps wiki
+        # persistence in main.py. It must not be terminated from the GUI thread.
 
         # 3. Закрываем окно
         try:
@@ -185,10 +186,26 @@ class MusicBotGUI:
         self._section_label(status_card, "СТАТУС ПОДКЛЮЧЕНИЯ")
 
         pills = ctk.CTkFrame(status_card, fg_color="transparent")
-        pills.pack(fill=tk.X, padx=12, pady=(0, 12))
+        pills.pack(fill=tk.X, padx=12, pady=(0, 6))
         self._status_twitch = self._make_pill(pills, "Twitch")
         self._status_obs = self._make_pill(pills, "OBS")
         self._status_overlay = self._make_pill(pills, "Overlay")
+        self._status_ai = self._make_pill(pills, "AI")
+
+        # Переключатель AI-ответов (!ai)
+        ai_row = ctk.CTkFrame(status_card, fg_color="transparent")
+        ai_row.pack(fill=tk.X, padx=12, pady=(0, 12))
+        self._ai_switch = ctk.CTkSwitch(
+            ai_row, text="AI-ответы (!ai)", font=self._f_small, text_color=TEXT,
+            progress_color=GREEN, command=self._on_ai_toggle,
+        )
+        if self._ai_agent is not None and self._ai_agent.available():
+            if self._ai_agent.enabled:
+                self._ai_switch.select()
+        else:
+            # Нет ключа OPENROUTER_API_KEY — включать нечего
+            self._ai_switch.configure(state="disabled", text="AI-ответы (нет API-ключа)")
+        self._ai_switch.pack(side=tk.LEFT)
 
         # --- Сейчас играет ---
         now_card = self._card(root)
@@ -327,6 +344,15 @@ class MusicBotGUI:
         if vol != self._player.volume:
             asyncio.run_coroutine_threadsafe(self._player.set_volume(vol), self._loop)
 
+    def _on_ai_toggle(self) -> None:
+        """Переключатель AI-ответов: включает/выключает обработку !ai."""
+        if self._ai_agent is None:
+            return
+        self._ai_agent.enabled = bool(self._ai_switch.get())
+        self._ai_working = self._ai_agent.is_working()
+        logger.info("AI-ответы %s из GUI", "включены" if self._ai_agent.enabled else "выключены")
+        self._schedule_ui_update()
+
     # --- Обновление статусов (thread-safe) ---
 
     def set_twitch_status(self, connected: bool) -> None:
@@ -339,6 +365,10 @@ class MusicBotGUI:
 
     def set_overlay_status(self, connected: bool) -> None:
         self._overlay_connected = connected
+        self._schedule_ui_update()
+
+    def set_ai_status(self, working: bool) -> None:
+        self._ai_working = working
         self._schedule_ui_update()
 
     # --- Callbacks от QueueManager ---
@@ -388,6 +418,7 @@ class MusicBotGUI:
         paint(self._status_twitch, self._twitch_connected, "Twitch", "Twitch", RED)
         paint(self._status_obs, self._obs_connected, "OBS", "OBS", ORANGE)
         paint(self._status_overlay, self._overlay_connected, "Overlay", "Overlay", ORANGE)
+        paint(self._status_ai, self._ai_working, "AI", "AI", RED)
 
     def _update_now_playing(self) -> None:
         current = self._queue.current
