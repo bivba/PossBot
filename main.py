@@ -137,16 +137,40 @@ async def main() -> None:
             return
         # Ждём, чтобы алерт успел проиграться на стриме
         await asyncio.sleep(config.DA_RESPONSE_DELAY)
-        reply = await ai_agent.respond_donation(
+        response = await ai_agent.respond_donation(
             username, d["amount"], d["currency"], d["message"]
         )
-        if reply:
-            await bot._send_chat(f"@{username} {reply}")
-            await overlay_server.show_donation_response(
-                username=username,
-                amount=d["amount"],
-                currency=d["currency"],
-                reply=reply,
+        if response:
+            logger.info(
+                "AI response invocation_id=%s stage=donation_delivery event=started reply_length=%d",
+                response.invocation_id,
+                len(response.text),
+            )
+            try:
+                await bot._send_chat(f"@{username} {response.text}")
+                logger.info(
+                    "AI response invocation_id=%s stage=donation_chat event=completed",
+                    response.invocation_id,
+                )
+                await overlay_server.show_donation_response(
+                    username=username,
+                    amount=d["amount"],
+                    currency=d["currency"],
+                    reply=response.text,
+                )
+                logger.info(
+                    "AI response invocation_id=%s stage=donation_overlay event=completed",
+                    response.invocation_id,
+                )
+            except Exception:
+                logger.error(
+                    "AI response invocation_id=%s stage=donation_delivery event=failed",
+                    response.invocation_id,
+                )
+                raise
+            logger.info(
+                "AI response invocation_id=%s stage=donation_delivery event=completed",
+                response.invocation_id,
             )
 
     donations = DonationAlertsListener(on_donation)

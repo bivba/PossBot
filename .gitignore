@@ -1,5 +1,5 @@
 .env
-CLAUDE.md
+utils/CLAUDE.md
 AGENTS.md
 АРХИТЕКТУРА.md
 
@@ -7,16 +7,10 @@ AGENTS.md
 .claude
 
 __pycache__/
-*.db
-*.sqlite3
-
-# память AI-агента (досье на зрителей)
-ai_memory.json
-duel_stats.json
+.pytest_cache/
+models/
 
 # токены и секреты DonationAlerts — не коммитить!
 da_tokens.json
 .tio.tokens.json
 
-# LLM-вики канала (лор, ведётся агентом)
-ai_wiki/

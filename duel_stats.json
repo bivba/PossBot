@@ -1,27 +1,27 @@
 {
   "smetanyaa": {
-    "uses": 30,
-    "wins": 16,
+    "uses": 47,
+    "wins": 27,
     "losses": 0,
-    "current_winstreak": 1,
+    "current_winstreak": 0,
     "current_losestreak": 0,
-    "max_winstreak": 3,
+    "max_winstreak": 5,
     "max_losestreak": 0
   },
   "minazukiayaya": {
-    "uses": 23,
-    "wins": 7,
+    "uses": 26,
+    "wins": 8,
     "losses": 10,
-    "current_winstreak": 1,
+    "current_winstreak": 0,
     "current_losestreak": 0,
     "max_winstreak": 2,
     "max_losestreak": 4
   },
   "sannihitoyama": {
-    "uses": 5,
-    "wins": 2,
+    "uses": 7,
+    "wins": 4,
     "losses": 1,
-    "current_winstreak": 0,
+    "current_winstreak": 2,
     "current_losestreak": 0,
     "max_winstreak": 2,
     "max_losestreak": 1
@@ -54,13 +54,13 @@
     "max_losestreak": 2
   },
   "wizz_wuzz": {
-    "uses": 32,
-    "wins": 10,
-    "losses": 11,
-    "current_winstreak": 0,
-    "current_losestreak": 2,
+    "uses": 42,
+    "wins": 13,
+    "losses": 16,
+    "current_winstreak": 1,
+    "current_losestreak": 0,
     "max_winstreak": 5,
-    "max_losestreak": 3
+    "max_losestreak": 4
   },
   "ak_cage": {
     "uses": 2,
@@ -72,13 +72,13 @@
     "max_losestreak": 0
   },
   "shaylushai483": {
-    "uses": 12,
+    "uses": 13,
     "wins": 1,
-    "losses": 9,
+    "losses": 10,
     "current_winstreak": 0,
-    "current_losestreak": 4,
+    "current_losestreak": 5,
     "max_winstreak": 1,
-    "max_losestreak": 4
+    "max_losestreak": 5
   },
   "bloodyslavgunsofbullshit": {
     "uses": 1,
@@ -115,5 +115,23 @@
     "current_losestreak": 0,
     "max_winstreak": 1,
     "max_losestreak": 0
+  },
+  "bishamonchik": {
+    "uses": 15,
+    "wins": 0,
+    "losses": 10,
+    "current_winstreak": 0,
+    "current_losestreak": 5,
+    "max_winstreak": 0,
+    "max_losestreak": 5
+  },
+  "alpa_ch": {
+    "uses": 2,
+    "wins": 0,
+    "losses": 1,
+    "current_winstreak": 0,
+    "current_losestreak": 1,
+    "max_winstreak": 0,
+    "max_losestreak": 1
   }
 }

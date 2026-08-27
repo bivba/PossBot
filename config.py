@@ -48,10 +48,6 @@ class Config:
     OVERLAY_HTTP_PORT: int = int(os.getenv("OVERLAY_HTTP_PORT", "8766"))
 
     # AI Agent (OpenRouter) — опционально, без ключа команда !ai выключена
-    NVIDIA_API_KEY: str = os.getenv("NVIDIA_API_KEY", "")
-
-    NVIDIA_MODEL: str = os.getenv("NVIDIA_MODEL", "")
-
     OPENROUTER_API_KEY: str = os.getenv("OPENROUTER_API_KEY", "")
     # Модель для ответов на !ai (умнее/дороже)
     OPENROUTER_MODEL: str = os.getenv("OPENROUTER_MODEL", "anthropic/claude-sonnet-4.5")
@@ -63,6 +59,16 @@ class Config:
     AI_SUMMARY_INTERVAL: int = int(os.getenv("AI_SUMMARY_INTERVAL", "2700"))
     # Размер сырого лога чата в памяти агента (50-100 сообщений)
     AI_RAW_LOG_SIZE: int = int(os.getenv("AI_RAW_LOG_SIZE", "75"))
+    # AI workflow rollout switches
+    AI_ENGINE: str = os.getenv("AI_ENGINE", "langgraph").strip().lower()
+    AI_WIKI_ENGINE: str = os.getenv("AI_WIKI_ENGINE", "deepagents").strip().lower()
+    AI_STATE_DB: str = os.getenv("AI_STATE_DB", "ai_state.sqlite3")
+    AI_MAX_TOOL_ROUNDS: int = int(os.getenv("AI_MAX_TOOL_ROUNDS", "4"))
+    AI_MAX_WIKI_ROUNDS: int = int(os.getenv("AI_MAX_WIKI_ROUNDS", "2"))
+    AI_MAX_WIKI_PAGES: int = int(os.getenv("AI_MAX_WIKI_PAGES", "6"))
+    AI_CHAT_CONCURRENCY: int = int(os.getenv("AI_CHAT_CONCURRENCY", "3"))
+    # Жёсткий дедлайн каждого OpenRouter-вызова внутри графа.
+    AI_LLM_TIMEOUT_SECONDS: float = float(os.getenv("AI_LLM_TIMEOUT_SECONDS", "30"))
 
     # DonationAlerts — AI-ответы на донаты (опционально)
     # Токен: либо DA_ACCESS_TOKEN в .env, либо файл da_tokens.json (см. da_token.ps1)
@@ -92,6 +98,16 @@ class Config:
             errors.append("TWITCH_CHANNEL_ID не указан")
         if not cls.TWITCH_REWARD_ID:
             errors.append("TWITCH_REWARD_ID не указан")
+        if cls.AI_ENGINE not in ("langgraph", "legacy"):
+            errors.append("AI_ENGINE должен быть langgraph или legacy")
+        if cls.AI_WIKI_ENGINE not in ("deepagents", "legacy"):
+            errors.append("AI_WIKI_ENGINE должен быть deepagents или legacy")
+        if cls.AI_MAX_TOOL_ROUNDS < 1:
+            errors.append("AI_MAX_TOOL_ROUNDS должен быть >= 1")
+        if cls.AI_MAX_WIKI_ROUNDS < 0 or cls.AI_MAX_WIKI_PAGES < 0:
+            errors.append("AI_MAX_WIKI_ROUNDS/AI_MAX_WIKI_PAGES не могут быть отрицательными")
+        if cls.AI_LLM_TIMEOUT_SECONDS <= 0:
+            errors.append("AI_LLM_TIMEOUT_SECONDS должен быть > 0")
         return errors
 
     @classmethod

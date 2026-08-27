@@ -279,6 +279,8 @@ class MusicCommands(commands.Component):
         self._player = bot._player
         self._emojis = ["🐸", "🌵", "🦆", "🍄", "👾", "🎲", "🦀", "🌀"]
         self._bins = [-np.inf, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, np.inf]
+        self._emote_cache: list[str] = []
+        self._emote_cache_at: float = 0.0
 
 
     def _is_privileged(self, ctx: commands.Context) -> bool:
@@ -304,25 +306,33 @@ class MusicCommands(commands.Component):
         return badges
 
     async def fetch_7tv_emotes(self, twitch_channel_id: str) -> list[str]:
-        """Активный набор 7TV-смайлов канала."""
+        """Активный набор 7TV-смайлов канала с TTL-кэшем и безопасным fallback."""
+        now = time.monotonic()
+        if self._emote_cache and now - self._emote_cache_at < 600:
+            return list(self._emote_cache)
         url = f"https://7tv.io/v3/users/twitch/{twitch_channel_id}"
-        async with aiohttp.ClientSession() as s:
-            async with s.get(url) as resp:
-                data = await resp.json()
-        return [e["name"] for e in data["emote_set"]["emotes"]]
+        try:
+            timeout = aiohttp.ClientTimeout(total=5)
+            async with aiohttp.ClientSession(timeout=timeout) as s:
+                async with s.get(url) as resp:
+                    resp.raise_for_status()
+                    data = await resp.json()
+            self._emote_cache = [str(e["name"]) for e in data["emote_set"]["emotes"]]
+            self._emote_cache_at = now
+        except Exception:
+            logger.warning("7TV: не удалось обновить список смайлов", exc_info=True)
+        return list(self._emote_cache)
 
     async def _reply(self, ctx: commands.Context, text: str) -> None:
         await ctx.channel.send_message(
             sender=self.bot.bot_id,
             message=text,
-            token_for=self.bot.bot_id,
         )
 
     async def _send_and_pim(self, ctx: commands.Context, text: str):
         sent = await ctx.channel.send_message(
             sender=self.bot.bot_id,
-            message=text,
-            token_for=self.bot.bot_id,
+            message=text
         )
         print(token, self.bot.bot_id)
         url = (
@@ -378,6 +388,10 @@ class MusicCommands(commands.Component):
     #         await self._reply(ctx,f"@{ctx.author.name} — укажите название или ссылку: !sr <песня>")
     #         return
     #     await self.bot._process_song_request(query, ctx.author.name)
+
+    @commands.command(name='barsik', aliases=['барсик'])
+    async def barsik(self, ctx: commands.Context) -> None:
+        await self._send_and_pim(ctx, "https://www.youtube.com/watch?v=nzkg6HpI22Q&t=9s")
 
     @commands.command(name='опоссум', aliases=['possum'])
     async def possum(self, ctx: commands.Context) -> None:
@@ -639,8 +653,6 @@ class MusicCommands(commands.Component):
         agent = self.bot._ai
         username = ctx.author.name
 
-        emotes = await self.fetch_7tv_emotes(config.TWITCH_CHANNEL_ID)
-
         if not agent.available():
             await self._reply(ctx, f"@{username} — малютка спит 🤖")
             return
@@ -662,24 +674,58 @@ class MusicCommands(commands.Component):
                 return
 
         badges = self._get_badges(ctx)
-        logger.info(badges)
-        reply, timeout_duration = await agent.respond(username, question, emotes, badges)
+        emotes = await self.fetch_7tv_emotes(config.TWITCH_CHANNEL_ID)
+        response = await agent.respond(username, question, emotes, badges)
 
-        if reply is None:
+        if response is None:
             await self._reply(ctx, f"@{username} — малютка сейчас недоступна, попробуй позже PoroSad")
             return
 
         agent.mark_used(username)
-        await self._reply(ctx, f"@{username} {reply}")
+        logger.info(
+            "AI response invocation_id=%s stage=twitch_delivery event=started reply_length=%d",
+            response.invocation_id,
+            len(response.text),
+        )
+        try:
+            await self._reply(ctx, f"@{username} {response.text}")
+        except Exception:
+            logger.error(
+                "AI response invocation_id=%s stage=twitch_delivery event=failed",
+                response.invocation_id,
+            )
+            raise
+        logger.info(
+            "AI response invocation_id=%s stage=twitch_delivery event=completed",
+            response.invocation_id,
+        )
 
-        if timeout_duration > 0:
+        if response.moderation is not None:
+            logger.info(
+                "AI response invocation_id=%s stage=twitch_timeout event=started duration=%d",
+                response.invocation_id,
+                response.moderation.duration,
+            )
             try:
                 await ctx.chatter.timeout(
                     moderator=config.TWITCH_BOT_ID,
-                    duration=timeout_duration,
+                    duration=response.moderation.duration,
                 )
             except Exception:
-                logger.exception("AI: не удалось выдать таймаут @%s", username)
+                logger.error(
+                    "AI response invocation_id=%s stage=twitch_timeout event=failed",
+                    response.invocation_id,
+                )
+            else:
+                logger.info(
+                    "AI response invocation_id=%s stage=twitch_timeout event=completed",
+                    response.invocation_id,
+                )
+        else:
+            logger.info(
+                "AI response invocation_id=%s stage=twitch_timeout event=skipped",
+                response.invocation_id,
+            )
 
     @commands.command(name='батарея')
     async def battery_command(self, ctx: commands.Context) -> None:
@@ -1065,13 +1111,13 @@ class TwitchMusicBot(commands.Bot):
         logger.info(f"🚨 АКТИВИРОВАНА НАГРАДА! ID: {reward_id} | Текст: {payload.text}")
 
         #2. ЕСЛИ СООБЩЕНИЕ ОТПРАВЛЕНО ЗА БАЛЛЫ
-        if reward_id:
-            # Проверяем, совпадает ли ID награды с нашим в конфиге
-            # (Если в конфиге пока пусто "", реагируем на любую награду)
-            if reward_id == config.TWITCH_REWARD_ID:
-                user_name = payload.chatter.name if payload.chatter else "Unknown"
-                await self._process_song_request(payload.text, user_name, payload.chatter)
-                return
+        # if reward_id:
+        #     # Проверяем, совпадает ли ID награды с нашим в конфиге
+        #     # (Если в конфиге пока пусто "", реагируем на любую награду)
+        #     if reward_id == config.TWITCH_REWARD_ID:
+        #         user_name = payload.chatter.name if payload.chatter else "Unknown"
+        #         await self._process_song_request(payload.text, user_name, payload.chatter)
+        #         return
 
         logger.debug(
             "[%s] %s: %s",
@@ -1083,7 +1129,7 @@ class TwitchMusicBot(commands.Bot):
         # Пишем сообщение в сырой лог памяти AI-агента
         try:
             if payload.chatter and payload.chatter.name and payload.text:
-                self._ai.memory.add_message(payload.chatter.name, payload.text)
+                self._ai.record_message(payload.chatter.name, payload.text)
         except Exception:
             logger.exception("AI: не удалось записать сообщение в память")
 
