@@ -29,8 +29,6 @@ except ImportError:  # pragma: no cover - выполняется только п
 
 import tkinter as tk
 
-from config import config
-
 if TYPE_CHECKING:
     from queue_manager import QueueManager, Track
     from music_player import MusicPlayer
@@ -40,19 +38,19 @@ logger = logging.getLogger("music-bot.gui")
 
 
 # =========================================
-# ПАЛИТРА (тёмная тема в стиле Twitch)
+# ПАЛИТРА: тёплый графит, кремовый текст, песочный акцент
 # =========================================
-BG = "#0e0e10"
-CARD = "#18181b"
-CARD_2 = "#1f1f23"
-STROKE = "#2a2a30"
-ACCENT = "#9147ff"
-ACCENT_HOVER = "#772ce8"
-TEXT = "#efeff1"
-MUTED = "#adadb8"
-GREEN = "#00c389"
-ORANGE = "#f5a623"
-RED = "#ec4245"
+BG = "#191715"
+CARD = "#24211E"
+CARD_2 = "#302B26"
+STROKE = "#443C34"
+ACCENT = "#D9B58C"
+ACCENT_HOVER = "#E8C9A5"
+TEXT = "#F3EBE1"
+MUTED = "#B8AA9B"
+GREEN = "#A8BE98"
+ORANGE = "#D9B58C"
+RED = "#DB9C8E"
 
 
 class MusicBotGUI:
@@ -107,9 +105,9 @@ class MusicBotGUI:
         ctk.set_default_color_theme("dark-blue")
 
         self._root = ctk.CTk()
-        self._root.title("🎵 Twitch Music Bot")
-        self._root.geometry("480x820")
-        self._root.minsize(440, 640)
+        self._root.title("Twitch Music Bot")
+        self._root.geometry("560x860")
+        self._root.minsize(480, 740)
         self._root.configure(fg_color=BG)
 
         self._build_ui()
@@ -153,180 +151,160 @@ class MusicBotGUI:
     # --- Построение UI ---
 
     def _build_ui(self) -> None:
-        """Создаёт все элементы интерфейса."""
+        """Компактный пульт: воспроизведение, очередь, настройки агента."""
         root = self._root
         assert root is not None
-
-        # Шрифты (создаём после появления root)
-        self._f_h1 = ctk.CTkFont(family="Segoe UI", size=20, weight="bold")
-        self._f_h2 = ctk.CTkFont(family="Segoe UI", size=15, weight="bold")
-        self._f_big = ctk.CTkFont(family="Segoe UI", size=16, weight="bold")
-        self._f_norm = ctk.CTkFont(family="Segoe UI", size=13)
+        self._f_h1 = ctk.CTkFont(family="Segoe UI", size=26, weight="bold")
+        self._f_h2 = ctk.CTkFont(family="Segoe UI", size=16, weight="bold")
+        self._f_big = ctk.CTkFont(family="Segoe UI", size=23, weight="bold")
+        self._f_norm = ctk.CTkFont(family="Segoe UI", size=14)
         self._f_small = ctk.CTkFont(family="Segoe UI", size=12)
-        self._f_label = ctk.CTkFont(family="Segoe UI", size=11, weight="bold")
+        self._f_label = ctk.CTkFont(family="Segoe UI", size=12, weight="bold")
         self._f_btn = ctk.CTkFont(family="Segoe UI", size=14, weight="bold")
         self._f_mono = ctk.CTkFont(family="Consolas", size=12)
 
-        # --- Шапка ---
         header = ctk.CTkFrame(root, fg_color="transparent")
-        header.pack(fill=tk.X, padx=18, pady=(16, 6))
-        ctk.CTkLabel(
-            header, text="🎵  Twitch Music Bot", font=self._f_h1, text_color=TEXT
-        ).pack(anchor=tk.W)
-        ctk.CTkLabel(
-            header,
-            text="Channel Points → YouTube → OBS",
-            font=self._f_small,
-            text_color=MUTED,
-        ).pack(anchor=tk.W)
+        header.pack(fill=tk.X, padx=28, pady=(24, 16))
+        ctk.CTkLabel(header, text="Twitch Music Bot", font=self._f_h1,
+                     text_color=TEXT).pack(anchor=tk.W)
+        ctk.CTkLabel(header, text="Музыка твоего эфира", font=self._f_norm,
+                     text_color=MUTED).pack(anchor=tk.W)
+        connections = ctk.CTkFrame(header, fg_color="transparent")
+        connections.pack(fill=tk.X, pady=(12, 0))
+        self._status_twitch = self._make_pill(connections, "Twitch")
+        self._status_obs = self._make_pill(connections, "OBS")
+        self._status_overlay = self._make_pill(connections, "Overlay")
+        self._status_ai = self._make_pill(connections, "AI")
 
-        # --- Статус подключения ---
-        status_card = self._card(root)
-        status_card.pack(fill=tk.X, padx=18, pady=6)
-        self._section_label(status_card, "СТАТУС ПОДКЛЮЧЕНИЯ")
-
-        pills = ctk.CTkFrame(status_card, fg_color="transparent")
-        pills.pack(fill=tk.X, padx=12, pady=(0, 6))
-        self._status_twitch = self._make_pill(pills, "Twitch")
-        self._status_obs = self._make_pill(pills, "OBS")
-        self._status_overlay = self._make_pill(pills, "Overlay")
-        self._status_ai = self._make_pill(pills, "AI")
-
-        # Переключатель AI-ответов (!ai)
-        ai_row = ctk.CTkFrame(status_card, fg_color="transparent")
-        ai_row.pack(fill=tk.X, padx=12, pady=(0, 12))
+        # Нижняя панель закреплена, очередь занимает оставшееся пространство.
+        settings = ctk.CTkFrame(root, fg_color="transparent")
+        settings.pack(side=tk.BOTTOM, fill=tk.X, padx=28, pady=(12, 20))
+        ctk.CTkFrame(settings, height=1, fg_color=STROKE).pack(fill=tk.X, pady=(0, 12))
+        ctk.CTkLabel(settings, text="Чат-агент", font=self._f_h2,
+                     text_color=TEXT).pack(anchor=tk.W, pady=(0, 10))
+        switch_style = dict(
+            font=self._f_small, text_color=TEXT, text_color_disabled=MUTED,
+            fg_color=STROKE, progress_color=ACCENT,
+            button_color=TEXT, button_hover_color=ACCENT_HOVER,
+            switch_width=34, switch_height=18,
+        )
         self._ai_switch = ctk.CTkSwitch(
-            ai_row, text="AI-ответы (!ai)", font=self._f_small, text_color=TEXT,
-            progress_color=GREEN, command=self._on_ai_toggle,
+            settings, text="AI-ответы (!ai)", command=self._on_ai_toggle, **switch_style,
         )
         if self._ai_agent is not None and self._ai_agent.available():
             if self._ai_agent.enabled:
                 self._ai_switch.select()
         else:
-            # Нет ключа OPENROUTER_API_KEY — включать нечего
             self._ai_switch.configure(state="disabled", text="AI-ответы (нет API-ключа)")
-        self._ai_switch.pack(side=tk.LEFT)
+        self._ai_switch.pack(anchor=tk.W, pady=(0, 10))
+        self._autonomous_switch = ctk.CTkSwitch(
+            settings, text="Автономные ответы (нет API-ключа)",
+            command=self._on_autonomous_toggle, state="disabled", **switch_style,
+        )
+        self._autonomous_switch.pack(anchor=tk.W)
 
-        # --- Сейчас играет ---
-        now_card = self._card(root)
-        now_card.pack(fill=tk.X, padx=18, pady=6)
-        self._section_label(now_card, "СЕЙЧАС ИГРАЕТ")
-
-        np_body = ctk.CTkFrame(now_card, fg_color="transparent")
-        np_body.pack(fill=tk.X, padx=12, pady=(0, 12))
-        # Акцентная полоса слева
-        np_row = ctk.CTkFrame(np_body, fg_color="transparent")
-        np_row.pack(fill=tk.X)
-        self._np_accent = ctk.CTkFrame(np_row, width=4, height=46, corner_radius=2, fg_color=ACCENT)
-        self._np_accent.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 10))
-        np_text = ctk.CTkFrame(np_row, fg_color="transparent")
-        np_text.pack(side=tk.LEFT, fill=tk.X, expand=True)
-
+        player = ctk.CTkFrame(root, fg_color=CARD, corner_radius=16)
+        player.pack(fill=tk.X, padx=24)
+        heading = ctk.CTkFrame(player, fg_color="transparent")
+        heading.pack(fill=tk.X, padx=20, pady=(16, 8))
+        ctk.CTkLabel(heading, text="Сейчас играет", font=self._f_norm,
+                     text_color=MUTED).pack(side=tk.LEFT)
+        self._playback_state = ctk.CTkLabel(
+            heading, text="Ожидание", font=self._f_small, text_color=ACCENT,
+        )
+        self._playback_state.pack(side=tk.RIGHT)
         self._np_title = ctk.CTkLabel(
-            np_text, text="—", font=self._f_big, text_color=TEXT,
-            anchor=tk.W, justify=tk.LEFT, wraplength=380,
+            player, text="Музыка на подходе", font=self._f_big, text_color=TEXT,
+            anchor=tk.W, justify=tk.LEFT, wraplength=440,
         )
-        self._np_title.pack(anchor=tk.W, fill=tk.X)
+        self._np_title.pack(fill=tk.X, padx=20)
         self._np_info = ctk.CTkLabel(
-            np_text, text="ничего не играет", font=self._f_small,
-            text_color=MUTED, anchor=tk.W, justify=tk.LEFT,
+            player, text="Зрители могут заказать трек за баллы канала",
+            font=self._f_small, text_color=MUTED, anchor=tk.W, wraplength=440,
+            justify=tk.LEFT,
         )
-        self._np_info.pack(anchor=tk.W, fill=tk.X)
-
-        # --- Кнопки управления ---
-        ctrl = ctk.CTkFrame(root, fg_color="transparent")
-        ctrl.pack(fill=tk.X, padx=18, pady=6)
-        ctrl.columnconfigure(0, weight=1)
-        ctrl.columnconfigure(1, weight=1)
-
+        self._np_info.pack(fill=tk.X, padx=20, pady=(4, 16))
+        ctrl = ctk.CTkFrame(player, fg_color="transparent")
+        ctrl.pack(fill=tk.X, padx=20)
+        ctrl.columnconfigure((0, 1), weight=1, uniform="controls")
         self._btn_pause = ctk.CTkButton(
-            ctrl, text="⏸  Пауза", font=self._f_btn, height=42, corner_radius=10,
-            fg_color=ACCENT, hover_color=ACCENT_HOVER, command=self._on_pause_click,
+            ctrl, text="Пауза", font=self._f_btn, height=42, corner_radius=8,
+            fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=BG,
+            text_color_disabled=STROKE, command=self._on_pause_click,
         )
-        self._btn_pause.grid(row=0, column=0, sticky="ew", padx=(0, 5))
-
+        self._btn_pause.grid(row=0, column=0, sticky="ew", padx=(0, 6))
         self._btn_skip = ctk.CTkButton(
-            ctrl, text="⏭  Пропустить", font=self._f_btn, height=42, corner_radius=10,
-            fg_color=CARD_2, hover_color=STROKE, border_width=1, border_color=STROKE,
-            text_color=TEXT, command=self._on_skip_click,
+            ctrl, text="Пропустить", font=self._f_btn, height=42, corner_radius=8,
+            fg_color=CARD_2, hover_color=STROKE, text_color=TEXT,
+            text_color_disabled=MUTED, command=self._on_skip_click,
         )
-        self._btn_skip.grid(row=0, column=1, sticky="ew", padx=(5, 0))
-
-        # --- Громкость ---
-        vol_card = self._card(root)
-        vol_card.pack(fill=tk.X, padx=18, pady=6)
-        vol_head = ctk.CTkFrame(vol_card, fg_color="transparent")
-        vol_head.pack(fill=tk.X, padx=12, pady=(10, 0))
-        ctk.CTkLabel(vol_head, text="🔊  ГРОМКОСТЬ", font=self._f_label, text_color=MUTED).pack(side=tk.LEFT)
+        self._btn_skip.grid(row=0, column=1, sticky="ew", padx=(6, 0))
+        volume = ctk.CTkFrame(player, fg_color="transparent")
+        volume.pack(fill=tk.X, padx=20, pady=(16, 18))
+        ctk.CTkLabel(volume, text="Громкость", font=self._f_small,
+                     text_color=MUTED).pack(side=tk.LEFT, padx=(0, 14))
         self._volume_label = ctk.CTkLabel(
-            vol_head, text=f"{self._player.volume}%", font=self._f_h2, text_color=ACCENT
+            volume, text=f"{self._player.volume}%", width=42,
+            font=self._f_mono, text_color=TEXT,
         )
-        self._volume_label.pack(side=tk.RIGHT)
-
+        self._volume_label.pack(side=tk.RIGHT, padx=(12, 0))
         self._volume_slider = ctk.CTkSlider(
-            vol_card, from_=0, to=100, number_of_steps=100,
-            progress_color=ACCENT, button_color=ACCENT, button_hover_color=ACCENT_HOVER,
-            command=self._on_volume_slider,
+            volume, from_=0, to=100, number_of_steps=100, height=16,
+            fg_color=STROKE, progress_color=ACCENT, button_color=ACCENT,
+            button_hover_color=ACCENT_HOVER, command=self._on_volume_slider,
         )
         self._volume_slider.set(self._player.volume)
-        self._volume_slider.pack(fill=tk.X, padx=12, pady=(8, 14))
+        self._volume_slider.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-        # --- Следующий трек ---
-        next_card = self._card(root)
-        next_card.pack(fill=tk.X, padx=18, pady=6)
-        self._section_label(next_card, "СЛЕДУЮЩИЙ ТРЕК")
+        upcoming = ctk.CTkFrame(root, fg_color="transparent")
+        upcoming.pack(fill=tk.X, padx=28, pady=(18, 8))
+        ctk.CTkLabel(upcoming, text="Далее", font=self._f_small,
+                     text_color=MUTED).pack(anchor=tk.W)
         self._next_title = ctk.CTkLabel(
-            next_card, text="—", font=self._f_norm, text_color=TEXT,
-            anchor=tk.W, justify=tk.LEFT, wraplength=400,
+            upcoming, text="Пока нет заявок", font=self._f_norm, text_color=TEXT,
+            anchor=tk.W, justify=tk.LEFT, wraplength=460,
         )
-        self._next_title.pack(anchor=tk.W, fill=tk.X, padx=12)
+        self._next_title.pack(fill=tk.X)
         self._next_info = ctk.CTkLabel(
-            next_card, text="очередь пуста", font=self._f_small,
-            text_color=MUTED, anchor=tk.W,
+            upcoming, text="", font=self._f_small, text_color=MUTED, anchor=tk.W,
         )
-        self._next_info.pack(anchor=tk.W, fill=tk.X, padx=12, pady=(0, 12))
-
-        # --- Очередь ---
-        queue_card = self._card(root)
-        queue_card.pack(fill=tk.BOTH, expand=True, padx=18, pady=(6, 16))
-
-        q_head = ctk.CTkFrame(queue_card, fg_color="transparent")
-        q_head.pack(fill=tk.X, padx=12, pady=(10, 4))
-        ctk.CTkLabel(q_head, text="ОЧЕРЕДЬ", font=self._f_label, text_color=MUTED).pack(side=tk.LEFT)
+        self._next_info.pack(fill=tk.X)
+        q_head = ctk.CTkFrame(root, fg_color="transparent")
+        q_head.pack(fill=tk.X, padx=28, pady=(8, 8))
+        ctk.CTkLabel(q_head, text="Очередь", font=self._f_h2,
+                     text_color=TEXT).pack(side=tk.LEFT)
         self._queue_label = ctk.CTkLabel(
-            q_head, text="0 треков", font=self._f_small, text_color=MUTED
+            q_head, text="0 треков", font=self._f_small, text_color=MUTED,
         )
         self._queue_label.pack(side=tk.RIGHT)
-
         self._queue_list = ctk.CTkScrollableFrame(
-            queue_card, fg_color=BG, corner_radius=8, height=170
+            root, fg_color=BG, corner_radius=0, height=100,
+            scrollbar_button_color=STROKE, scrollbar_button_hover_color=MUTED,
         )
-        self._queue_list.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0, 10))
-        self._queue_empty = ctk.CTkLabel(
-            self._queue_list, text="Очередь пуста", font=self._f_small, text_color=MUTED
-        )
-        self._queue_empty.pack(pady=16)
-        # Чтобы первая перерисовка очереди убрала этот placeholder
-        self._queue_rows.append(self._queue_empty)
+        self._queue_list.pack(fill=tk.BOTH, expand=True, padx=22)
+        root.bind("<Configure>", self._on_resize)
 
-    # --- Хелперы построения ---
-
-    def _card(self, parent) -> "ctk.CTkFrame":
-        return ctk.CTkFrame(parent, fg_color=CARD, corner_radius=14, border_width=1, border_color=STROKE)
-
-    def _section_label(self, parent, text: str) -> None:
-        ctk.CTkLabel(parent, text=text, font=self._f_label, text_color=MUTED).pack(
-            anchor=tk.W, padx=12, pady=(10, 4)
-        )
+    def _on_resize(self, event) -> None:
+        """Перенос текста следует ширине окна, включая масштабирование DPI."""
+        if event.widget is not self._root:
+            return
+        width = int(event.width / self._np_title._get_widget_scaling())
+        if width == getattr(self, "_last_layout_width", None):
+            return
+        self._last_layout_width = width
+        self._np_title.configure(wraplength=max(280, width - 88))
+        self._np_info.configure(wraplength=max(280, width - 88))
+        self._next_title.configure(wraplength=max(280, width - 56))
 
     def _make_pill(self, parent, name: str) -> dict:
-        """Создаёт индикатор подключения (точка + текст) и возвращает ссылки."""
-        pill = ctk.CTkFrame(parent, fg_color=CARD_2, corner_radius=20)
-        pill.pack(side=tk.LEFT, padx=(0, 8), pady=2)
-        dot = ctk.CTkLabel(pill, text="●", font=self._f_small, text_color=MUTED)
-        dot.pack(side=tk.LEFT, padx=(10, 4), pady=4)
-        label = ctk.CTkLabel(pill, text=name, font=self._f_small, text_color=TEXT)
-        label.pack(side=tk.LEFT, padx=(0, 12), pady=4)
+        """Сдержанный индикатор подключения с названием сервиса."""
+        pill = ctk.CTkFrame(parent, fg_color="transparent")
+        pill.pack(side=tk.LEFT, padx=(0, 16))
+        dot = ctk.CTkLabel(pill, text="", width=6, height=6,
+                           corner_radius=3, fg_color=MUTED)
+        dot.pack(side=tk.LEFT, padx=(0, 6))
+        label = ctk.CTkLabel(pill, text=name, font=self._f_small, text_color=MUTED)
+        label.pack(side=tk.LEFT)
         return {"dot": dot, "label": label, "name": name}
 
     # --- Обработчики кнопок ---
@@ -351,6 +329,21 @@ class MusicBotGUI:
         self._ai_agent.enabled = bool(self._ai_switch.get())
         self._ai_working = self._ai_agent.is_working()
         logger.info("AI-ответы %s из GUI", "включены" if self._ai_agent.enabled else "выключены")
+        self._schedule_ui_update()
+
+    def _on_autonomous_toggle(self) -> None:
+        """Независимый, неперсистентный переключатель самостоятельных ответов."""
+        if self._ai_agent is None:
+            return
+        enabled = bool(self._autonomous_switch.get())
+        if enabled and not self._ai_agent.autonomous_available():
+            self._autonomous_switch.deselect()
+            enabled = False
+        self._ai_agent.autonomous_enabled = enabled
+        logger.info(
+            "AI автономные ответы %s из GUI",
+            "включены" if enabled else "выключены",
+        )
         self._schedule_ui_update()
 
     # --- Обновление статусов (thread-safe) ---
@@ -412,13 +405,33 @@ class MusicBotGUI:
         def paint(pill: dict, connected: bool, ok_text: str, off_text: str,
                   off_color: str) -> None:
             color = GREEN if connected else off_color
-            pill["dot"].configure(text_color=color)
+            pill["dot"].configure(fg_color=color)
             pill["label"].configure(text=ok_text if connected else off_text)
 
         paint(self._status_twitch, self._twitch_connected, "Twitch", "Twitch", RED)
         paint(self._status_obs, self._obs_connected, "OBS", "OBS", ORANGE)
         paint(self._status_overlay, self._overlay_connected, "Overlay", "Overlay", ORANGE)
         paint(self._status_ai, self._ai_working, "AI", "AI", RED)
+        if self._ai_agent is not None:
+            available = self._ai_agent.autonomous_available()
+            if available:
+                self._autonomous_switch.configure(
+                    state="normal",
+                    text="Автономные ответы",
+                )
+            else:
+                if self._autonomous_switch.get():
+                    self._autonomous_switch.deselect()
+                    self._ai_agent.autonomous_enabled = False
+                suffix = (
+                    "нет API-ключа"
+                    if not self._ai_agent.available()
+                    else "модель загружается"
+                )
+                self._autonomous_switch.configure(
+                    state="disabled",
+                    text=f"Автономные ответы ({suffix})",
+                )
 
     def _update_now_playing(self) -> None:
         current = self._queue.current
@@ -429,11 +442,11 @@ class MusicBotGUI:
                 info_parts.append(current.duration_str)
             info_parts.append(f"заказ от @{current.requester}")
             self._np_info.configure(text="   •   ".join(info_parts))
-            self._np_accent.configure(fg_color=ACCENT)
+            self._playback_state.configure(text="На паузе" if self._player.is_paused else "Воспроизведение")
         else:
-            self._np_title.configure(text="—")
-            self._np_info.configure(text="ничего не играет")
-            self._np_accent.configure(fg_color=STROKE)
+            self._np_title.configure(text="Музыка на подходе")
+            self._np_info.configure(text="Зрители могут заказать трек за баллы канала")
+            self._playback_state.configure(text="Ожидание")
 
     def _update_next_track(self) -> None:
         queue = self._queue.queue
@@ -446,16 +459,16 @@ class MusicBotGUI:
             info_parts.append(f"@{next_t.requester}")
             self._next_info.configure(text="   •   ".join(info_parts))
         else:
-            self._next_title.configure(text="—")
-            self._next_info.configure(text="очередь пуста")
+            self._next_title.configure(text="Пока нет заявок")
+            self._next_info.configure(text="")
 
     def _update_queue(self) -> None:
         queue = self._queue.queue
         length = self._queue.queue_length
 
-        if length == 1:
+        if length % 10 == 1 and length % 100 != 11:
             word = "трек"
-        elif 2 <= length <= 4:
+        elif 2 <= length % 10 <= 4 and not 12 <= length % 100 <= 14:
             word = "трека"
         else:
             word = "треков"
@@ -473,7 +486,7 @@ class MusicBotGUI:
 
         if not queue:
             self._queue_empty = ctk.CTkLabel(
-                self._queue_list, text="Очередь пуста", font=self._f_small, text_color=MUTED
+                self._queue_list, text="Здесь появятся заявки зрителей", font=self._f_small, text_color=MUTED
             )
             self._queue_empty.pack(pady=16)
             self._queue_rows.append(self._queue_empty)
@@ -481,22 +494,28 @@ class MusicBotGUI:
 
         for i, track in enumerate(queue, 1):
             row = ctk.CTkFrame(
-                self._queue_list, fg_color=CARD if i % 2 else CARD_2, corner_radius=8
+                self._queue_list, fg_color="transparent", corner_radius=0
             )
             row.pack(fill=tk.X, padx=2, pady=2)
 
             ctk.CTkLabel(
-                row, text=str(i), font=self._f_label, text_color=ACCENT, width=22
+                row, text=f"{i:02d}", font=self._f_mono, text_color=MUTED, width=26
             ).pack(side=tk.LEFT, padx=(8, 6), pady=6)
 
             text = track.display_name
-            dur = f"  [{track.duration_str}]" if track.duration > 0 else ""
+            dur = track.duration_str if track.duration > 0 else "—"
+            ctk.CTkLabel(row, text=dur, font=self._f_mono, text_color=MUTED,
+                         width=48).pack(side=tk.RIGHT, padx=(8, 4))
             info = ctk.CTkFrame(row, fg_color="transparent")
             info.pack(side=tk.LEFT, fill=tk.X, expand=True, pady=4)
-            ctk.CTkLabel(
-                info, text=text + dur, font=self._f_small, text_color=TEXT,
-                anchor=tk.W, justify=tk.LEFT,
-            ).pack(anchor=tk.W, fill=tk.X)
+            title = ctk.CTkLabel(
+                info, text=text, font=self._f_norm, text_color=TEXT,
+                anchor=tk.W, justify=tk.LEFT, wraplength=280,
+            )
+            title.pack(anchor=tk.W, fill=tk.X)
+            info.bind("<Configure>", lambda event, label=title: label.configure(
+                wraplength=max(120, int(event.width / label._get_widget_scaling()) - 8)
+            ))
             ctk.CTkLabel(
                 info, text=f"@{track.requester}", font=self._f_small, text_color=MUTED,
                 anchor=tk.W,
@@ -508,9 +527,9 @@ class MusicBotGUI:
         is_paused = self._player.is_paused
 
         if is_paused:
-            self._btn_pause.configure(text="▶  Продолжить")
+            self._btn_pause.configure(text="Продолжить")
         else:
-            self._btn_pause.configure(text="⏸  Пауза")
+            self._btn_pause.configure(text="Пауза")
 
         self._btn_pause.configure(state="normal" if is_playing else "disabled")
         self._btn_skip.configure(state="normal" if is_playing else "disabled")

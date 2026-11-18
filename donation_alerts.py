@@ -18,6 +18,7 @@ DonationAlerts — слушатель донатов в реальном вре�
 from __future__ import annotations
 
 import asyncio
+from uuid import uuid4
 import json
 import logging
 from collections import deque
@@ -178,6 +179,7 @@ class DonationAlertsListener:
         except (TypeError, ValueError):
             amount = 0.0
         info = {
+            "id": str(don_id) if don_id is not None else uuid4().hex,
             "username": username,
             "amount": amount,
             "currency": str(donation.get("currency") or "RUB"),

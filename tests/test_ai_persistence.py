@@ -90,6 +90,30 @@ class FakeWikiAgent:
         }
 
 
+def test_deep_wiki_agent_does_not_expose_competing_structured_output(monkeypatch):
+    captured = {}
+
+    class FakeModel:
+        def model_copy(self, **kwargs):
+            return self
+
+    agent = object.__new__(AIAgent)
+    agent._langchain_model = FakeModel()
+    agent._checkpoint_saver = None
+    agent.wiki = FakeWiki(Path(f"test-wiki-{uuid4().hex}").resolve())
+    monkeypatch.setattr(AIAgent, "_deepagents_profile_registered", True)
+    monkeypatch.setattr(
+        ai_agent_module,
+        "create_deep_agent",
+        lambda **kwargs: captured.update(kwargs) or object(),
+    )
+
+    agent._create_deep_wiki_agent()
+
+    assert "response_format" not in captured
+    shutil.rmtree(agent.wiki.root, ignore_errors=True)
+
+
 @pytest.mark.asyncio
 async def test_wiki_noop_preserves_full_log_for_retry(monkeypatch):
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", "test-key")
@@ -97,7 +121,7 @@ async def test_wiki_noop_preserves_full_log_for_retry(monkeypatch):
     agent = AIAgent()
     agent.wiki = FakeWiki(wiki_path)
     agent.memory.session_log = [
-        f"@viewer: message {index} " + ("x" * 1800) for index in range(15)
+        f"@viewer: message {index} " + ("x" * 500) for index in range(15)
     ]
     fake = FakeWikiAgent(agent.wiki, change=False)
     agent._deep_wiki_agent = fake
@@ -112,9 +136,62 @@ async def test_wiki_noop_preserves_full_log_for_retry(monkeypatch):
     task = fake.invocations[0]["messages"][0]["content"]
     assert "@viewer: message 0" in task
     assert "@viewer: message 14" in task
-    assert len(task) > 24_000
+    assert len(task) > 7_000
     assert "<session_log>" in task
+    assert len(fake.invocations) == 2
+    assert fake.configs[0] == fake.configs[1]
     shutil.rmtree(wiki_path, ignore_errors=True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_finish", ["length", "stop"])
+async def test_wiki_continues_read_only_result_and_commits_real_write(monkeypatch, tmp_path, first_finish):
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "test-key")
+    agent = AIAgent()
+    agent.wiki = FakeWiki(tmp_path / "wiki")
+    agent.memory.session_log = [f"@viewer: event {i}" for i in range(15)]
+
+    class ReadThenWrite(FakeWikiAgent):
+        async def ainvoke(self, invocation, config):
+            if not self.invocations:
+                self.invocations.append(invocation)
+                self.configs.append(config)
+                return {"messages": [AIMessage(content="", response_metadata={"finish_reason": first_finish})]}
+            return await super().ainvoke(invocation, config)
+
+    fake = ReadThenWrite(agent.wiki, change=True)
+    agent._deep_wiki_agent = fake
+    assert await agent._update_wiki_deepagents("test") is True
+    assert len(fake.invocations) == 2
+    assert fake.configs[0] == fake.configs[1]
+    assert "files" not in fake.invocations[1]  # continue the checkpoint, don't resubmit the batch
+    assert not (agent.wiki.root / "_pending-session.log").exists()
+    assert agent.memory.session_log == []
+    assert agent.wiki.pages["lore"] == "updated page"
+
+
+@pytest.mark.asyncio
+async def test_wiki_repeated_token_limit_preserves_batch_even_after_partial_write(monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "test-key")
+    agent = AIAgent()
+    agent.wiki = FakeWiki(tmp_path / "wiki")
+    original = [f"@viewer: event {i}" for i in range(15)]
+    agent.memory.session_log = original.copy()
+
+    class Truncated(FakeWikiAgent):
+        async def ainvoke(self, invocation, config):
+            result = await super().ainvoke(invocation, config)
+            result["messages"].append(AIMessage(content="", response_metadata={"finish_reason": "length"}))
+            return result
+
+    fake = Truncated(agent.wiki, change=True)
+    agent._deep_wiki_agent = fake
+    assert await agent._update_wiki_deepagents("test") is False
+    assert len(fake.invocations) == 2
+    assert agent.memory.session_log == original
+    assert (agent.wiki.root / "_pending-session.log").read_text(encoding="utf-8").splitlines() == original
+    assert "finish_reason=length" in caplog.text
+    assert any("частичных правок" in entry for entry in agent.wiki.logs)
 
 
 @pytest.mark.asyncio
@@ -135,6 +212,31 @@ async def test_wiki_log_is_cleared_only_after_real_file_change(monkeypatch):
     assert not pending.exists()
     assert agent.wiki.logs
     assert agent._deep_wiki_agent.configs[0]["recursion_limit"] == ai_agent_module._WIKI_MAX_ROUNDS
+    shutil.rmtree(wiki_path, ignore_errors=True)
+
+
+@pytest.mark.asyncio
+async def test_wiki_processes_bounded_prefix_and_keeps_unprocessed_tail(monkeypatch):
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "test-key")
+    wiki_path = Path(f"test-wiki-{uuid4().hex}").resolve()
+    agent = AIAgent()
+    agent.wiki = FakeWiki(wiki_path)
+    agent.memory.session_log = [
+        f"@viewer: message {index} " + ("x" * 1900) for index in range(80)
+    ]
+    fake = FakeWikiAgent(agent.wiki, change=True)
+    agent._deep_wiki_agent = fake
+
+    changed = await agent._update_wiki_deepagents("test")
+
+    assert changed is True
+    task = fake.invocations[0]["messages"][0]["content"]
+    assert "@viewer: message 0" in task
+    assert "@viewer: message 79" not in task
+    assert len(task) < 100_000
+    pending = (wiki_path / "_pending-session.log").read_text(encoding="utf-8")
+    assert "@viewer: message 79" in pending
+    assert agent.memory.session_log == []
     shutil.rmtree(wiki_path, ignore_errors=True)
 
 

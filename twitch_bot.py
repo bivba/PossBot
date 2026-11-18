@@ -699,6 +699,7 @@ class MusicCommands(commands.Component):
             "AI response invocation_id=%s stage=twitch_delivery event=completed",
             response.invocation_id,
         )
+        agent.mark_response_sent(response)
 
         if response.moderation is not None:
             logger.info(
@@ -1028,6 +1029,7 @@ class TwitchMusicBot(commands.Bot):
         self._ai = ai_agent or AIAgent()
         # Ссылка на фоновую задачу обновления вики (чтобы её не собрал GC)
         self._wiki_task: asyncio.Task | None = None
+        self._autonomous_task: asyncio.Task | None = None
 
     async def setup_hook(self) -> None:
         """Вызывается при инициализации бота."""
@@ -1074,6 +1076,9 @@ class TwitchMusicBot(commands.Bot):
         except Exception:
             logger.exception("❌ Не удалось создать подписку на stream.offline")
 
+        if self._autonomous_task is None or self._autonomous_task.done():
+            self._autonomous_task = asyncio.create_task(self._autonomous_chat_loop())
+
         # try:
         #     reward_sub = ChannelPointsRedeemAddSubscription(
         #         broadcaster_user_id=self._broadcaster_id,
@@ -1100,7 +1105,11 @@ class TwitchMusicBot(commands.Bot):
 
         # 1. ПРОВЕРЯЕМ, ЕСТЬ ЛИ У СООБЩЕНИЯ ЯРЛЫК НАГРАДЫ ЗА БАЛЛЫ
         # В TwitchIO v3 ID награды лежит в атрибуте channel_points_custom_reward_id
-        logger.info(f"сообщение: {payload}")
+        logger.debug(
+            "Twitch chat event received chatter=%s message_length=%d",
+            payload.chatter.name if payload.chatter else "?",
+            len(payload.text or ""),
+        )
 
         reward_id = payload.channel_points_id
 
@@ -1108,7 +1117,11 @@ class TwitchMusicBot(commands.Bot):
         if not reward_id:
             reward_id = getattr(payload, 'channel_points_animation_id', None)
 
-        logger.info(f"🚨 АКТИВИРОВАНА НАГРАДА! ID: {reward_id} | Текст: {payload.text}")
+        logger.debug(
+            "Twitch reward marker reward_id=%s message_length=%d",
+            reward_id or "none",
+            len(payload.text or ""),
+        )
 
         #2. ЕСЛИ СООБЩЕНИЕ ОТПРАВЛЕНО ЗА БАЛЛЫ
         # if reward_id:
@@ -1129,7 +1142,13 @@ class TwitchMusicBot(commands.Bot):
         # Пишем сообщение в сырой лог памяти AI-агента
         try:
             if payload.chatter and payload.chatter.name and payload.text:
-                self._ai.record_message(payload.chatter.name, payload.text)
+                chatter_id = str(getattr(payload.chatter, "id", "") or "")
+                chatter_name = str(payload.chatter.name)
+                is_bot = bool(
+                    (chatter_id and chatter_id == str(self.bot_id))
+                    or chatter_name.casefold() == config.TWITCH_BOT_NICK.casefold()
+                )
+                self._ai.record_message(chatter_name, payload.text, is_bot=is_bot)
         except Exception:
             logger.exception("AI: не удалось записать сообщение в память")
 
@@ -1196,7 +1215,74 @@ class TwitchMusicBot(commands.Bot):
         result = await self._queue.add_track(track)
         #await self._send_chat(f"@{requester} — {result}")
 
-    async def _send_chat(self, message: str) -> None:
+    async def _autonomous_chat_loop(self) -> None:
+        logger.info(
+            "AI autonomous stage=loop event=started poll_min=%.1f poll_max=%.1f",
+            config.AI_AUTONOMOUS_POLL_MIN_SECONDS,
+            config.AI_AUTONOMOUS_POLL_MAX_SECONDS,
+        )
+        try:
+            await self.wait_until_ready()
+            while True:
+                await asyncio.sleep(
+                    random.uniform(
+                        config.AI_AUTONOMOUS_POLL_MIN_SECONDS,
+                        config.AI_AUTONOMOUS_POLL_MAX_SECONDS,
+                    )
+                )
+                if not self._ai.autonomous_enabled:
+                    continue
+                response_state = await self._ai.consider_autonomous_intervention()
+                if response_state is None:
+                    continue
+                response = await self._ai.respond_autonomous(response_state)
+                if response is None:
+                    continue
+                if not self._ai.can_deliver_autonomous(response):
+                    logger.info(
+                        "AI response invocation_id=%s stage=autonomous_delivery "
+                        "event=suppressed reason=stale_or_disabled",
+                        response.invocation_id,
+                    )
+                    self._ai.discard_autonomous_response(response)
+                    continue
+                logger.info(
+                    "AI response invocation_id=%s stage=autonomous_delivery "
+                    "event=started reply_length=%d",
+                    response.invocation_id,
+                    len(response.text),
+                )
+                if await self._send_chat(response.text):
+                    self._ai.mark_response_sent(response)
+                    logger.info(
+                        "AI response invocation_id=%s stage=autonomous_delivery "
+                        "event=completed",
+                        response.invocation_id,
+                    )
+                else:
+                    self._ai.discard_autonomous_response(response)
+                    logger.error(
+                        "AI response invocation_id=%s stage=autonomous_delivery event=failed",
+                        response.invocation_id,
+                    )
+        except asyncio.CancelledError:
+            logger.info("AI autonomous stage=loop event=stopped")
+            raise
+        except Exception:
+            logger.exception("AI autonomous stage=loop event=failed")
+
+    async def stop_autonomous_loop(self) -> None:
+        self._ai.autonomous_enabled = False
+        if self._autonomous_task is None:
+            return
+        self._autonomous_task.cancel()
+        try:
+            await self._autonomous_task
+        except (asyncio.CancelledError, Exception):
+            pass
+        self._autonomous_task = None
+
+    async def _send_chat(self, message: str) -> bool:
         """Отправляет сообщение в чат канала."""
         try:
             broadcaster = self.create_partialuser(user_id=self._broadcaster_id)
@@ -1205,8 +1291,10 @@ class TwitchMusicBot(commands.Bot):
                 sender=self.bot_id,
                 token_for=self.bot_id
             )
+            return True
         except Exception:
-            logger.exception("Ошибка отправки сообщения в чат: %s", message)
+            logger.exception("Ошибка отправки сообщения в чат (length=%d)", len(message))
+            return False
 
     def _is_privileged(self, ctx: commands.Context) -> bool:
         """Проверяет, является ли пользователь стримером или модератором."""

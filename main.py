@@ -20,6 +20,8 @@ from twitch_bot import TwitchMusicBot
 from gui import MusicBotGUI
 from ai_agent import AIAgent
 from donation_alerts import DonationAlertsListener
+from donation_responses import DonationCoordinator
+from tts_provider import DonationTTS
 
 # Настройка логирования
 logging.basicConfig(
@@ -89,14 +91,14 @@ async def main() -> None:
     )
 
     # Запускаем HTTP сервер в фоне
-    asyncio.create_task(serve_overlay_http())
+    http_task = asyncio.create_task(serve_overlay_http(overlay_server.donation_delivery))
 
     # 5. Запускаем плеер
     await music_player.start()
     logger.info("✅ Music Player запущен")
 
     # 5.5. AI агент (общий для GUI и Twitch-бота)
-    ai_agent = AIAgent()
+    ai_agent = AIAgent(provider='NanoGPT')
     logger.info(
         "✅ AI Agent инициализирован (%s)",
         "активен" if ai_agent.available() else "выключен — нет OPENROUTER_API_KEY",
@@ -129,54 +131,23 @@ async def main() -> None:
     )
     logger.info("✅ Twitch Bot инициализирован (bot_id=%s, prefix=!)", config.TWITCH_CHANNEL_ID)
 
-    # 7.5. DonationAlerts — AI отвечает на донаты в чате
+    # Prepare replies immediately; OBS delivery owns timing and playback order.
+    donation_responses = DonationCoordinator(
+        ai_agent,
+        DonationTTS(config.DA_TTS_ENABLED, config.DA_TTS_VOICE, config.DA_TTS_DEVICE),
+        overlay_server.donation_delivery,
+        delay=config.DA_RESPONSE_DELAY,
+        text_duration=config.DA_OVERLAY_DURATION,
+    )
+    donation_responses.start()
+
     async def on_donation(d: dict) -> None:
-        username = d["username"]
-        ai_agent.note_donation(username, d["amount"], d["currency"], d["message"])
-        if not ai_agent.is_working():
-            return
-        # Ждём, чтобы алерт успел проиграться на стриме
-        await asyncio.sleep(config.DA_RESPONSE_DELAY)
-        response = await ai_agent.respond_donation(
-            username, d["amount"], d["currency"], d["message"]
-        )
-        if response:
-            logger.info(
-                "AI response invocation_id=%s stage=donation_delivery event=started reply_length=%d",
-                response.invocation_id,
-                len(response.text),
-            )
-            try:
-                await bot._send_chat(f"@{username} {response.text}")
-                logger.info(
-                    "AI response invocation_id=%s stage=donation_chat event=completed",
-                    response.invocation_id,
-                )
-                await overlay_server.show_donation_response(
-                    username=username,
-                    amount=d["amount"],
-                    currency=d["currency"],
-                    reply=response.text,
-                )
-                logger.info(
-                    "AI response invocation_id=%s stage=donation_overlay event=completed",
-                    response.invocation_id,
-                )
-            except Exception:
-                logger.error(
-                    "AI response invocation_id=%s stage=donation_delivery event=failed",
-                    response.invocation_id,
-                )
-                raise
-            logger.info(
-                "AI response invocation_id=%s stage=donation_delivery event=completed",
-                response.invocation_id,
-            )
+        donation_responses.submit(d)
 
     donations = DonationAlertsListener(on_donation)
     donations.start()
     if donations.available():
-        logger.info("✅ DonationAlerts listener запущен (задержка ответа: %d сек)", config.DA_RESPONSE_DELAY)
+        logger.info("✅ DonationAlerts listener запущен (минимальная задержка показа: %s сек)", config.DA_RESPONSE_DELAY)
 
     # --- Обработка завершения ---
 
@@ -233,10 +204,14 @@ async def main() -> None:
 
     logger.info("Завершение работы...")
 
+    await bot.stop_autonomous_loop()
     await music_player.stop()
     await obs_controller.disconnect()
-    await overlay_server.stop()
     await donations.stop()
+    await donation_responses.stop()
+    await overlay_server.stop()
+    http_task.cancel()
+    await asyncio.gather(http_task, return_exceptions=True)
 
     # Агент-хранитель переносит события сессии в вики (если стрим не оффлайнился раньше)
     try:

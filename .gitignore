@@ -1,5 +1,7 @@
 .env
 utils/CLAUDE.md
+utils/da_token.ps1
+tests/
 AGENTS.md
 АРХИТЕКТУРА.md
 
@@ -8,9 +10,10 @@ AGENTS.md
 
 __pycache__/
 .pytest_cache/
+.donation_audio/
 models/
+docs/
 
-# токены и секреты DonationAlerts — не коммитить!
 da_tokens.json
 .tio.tokens.json
 

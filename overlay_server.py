@@ -10,11 +10,13 @@ import asyncio
 import json
 import logging
 from pathlib import Path
+from uuid import uuid4
 from typing import TYPE_CHECKING
 
 import websockets
 
 from config import config
+from donation_responses import DonationDelivery
 
 if TYPE_CHECKING:
     from queue_manager import QueueManager
@@ -33,6 +35,7 @@ class OverlayServer:
         self._player = music_player
         self._clients: set = set()
         self._server = None
+        self.donation_delivery = DonationDelivery()
 
         # Передаём ссылку на клиентов в плеер
         if self._player:
@@ -92,6 +95,17 @@ class OverlayServer:
             async for message in websocket:
                 try:
                     data = json.loads(message)
+                    if not isinstance(data, dict):
+                        continue
+                    if data.get("type") == "donation_register":
+                        self.donation_delivery.register(websocket, data)
+                        continue
+                    if data.get("type") == "donation_status":
+                        self.donation_delivery.update_status(websocket, data)
+                        continue
+                    if data.get("type") in {"donation_started", "donation_finished", "donation_failed"}:
+                        self.donation_delivery.acknowledge(websocket, data)
+                        continue
                     # Перенаправляем сообщения от overlay к плееру
                     if self._player:
                         await self._player.handle_overlay_message(data)
@@ -100,6 +114,7 @@ class OverlayServer:
         except websockets.ConnectionClosed:
             pass
         finally:
+            self.donation_delivery.disconnect(websocket)
             self._clients.discard(websocket)
             logger.info("Overlay клиент отключён. Всего: %d", len(self._clients))
 
@@ -111,17 +126,21 @@ class OverlayServer:
         amount: str | int | float,
         currency: str,
         reply: str,
+        *,
+        response_id: str | None = None,
+        audio_url: str | None = None,
+        audio_duration_ms: int = 0,
     ) -> None:
-        """Show an AI donation reply in the dedicated OBS browser source."""
-        await self._broadcast({
-            "type": "donation_ai_response",
-            "data": {
+        """Deliver a reply to the selected donation source and await completion."""
+        await self.donation_delivery.deliver({
+                "response_id": response_id or uuid4().hex,
+                "audio_url": audio_url,
+                "audio_duration_ms": audio_duration_ms,
                 "username": str(username),
                 "amount": str(amount),
                 "currency": str(currency),
                 "reply": str(reply),
                 "duration_ms": max(3000, config.DA_OVERLAY_DURATION * 1000),
-            },
         })
 
 
@@ -162,7 +181,7 @@ class OverlayServer:
         await self._broadcast({"type": "track_end", "data": track.to_dict()})
 
 
-async def serve_overlay_http() -> None:
+def create_overlay_app(delivery: DonationDelivery | None = None):
     """
     HTTP сервер для раздачи overlay файлов.
     Маршруты:
@@ -171,6 +190,19 @@ async def serve_overlay_http() -> None:
       /ws-config  — конфигурация WebSocket
     """
     from aiohttp import web
+
+    async def handle_audio(request):
+        response_id = request.match_info["response_id"]
+        path = delivery.audio_files.get(response_id) if delivery else None
+        if path is None or not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "no-store"})
+
+    async def handle_preview_audio(request):
+        path = OVERLAY_DIR.parent / "gen_voices" / "neco_gen.wav"
+        if not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path)
 
     async def handle_player(request: web.Request) -> web.Response:
         """Отдаёт страницу с YouTube плеером (для OBS Browser Source — сцена Music)."""
@@ -221,12 +253,21 @@ async def serve_overlay_http() -> None:
     app.router.add_get("/", handle_player)
     app.router.add_get("/nowplaying", handle_nowplaying)
     app.router.add_get("/ws-config", handle_ws_config)
+    app.router.add_get("/donation-preview.wav", handle_preview_audio)
+    app.router.add_get("/donation-audio/{response_id:[0-9a-f]{32}}.wav", handle_audio)
 
     app.router.add_get("/donation", handle_donation)
     app.router.add_get("/donation.css", handle_donation_css)
     app.router.add_get("/donation.js", handle_donation_js)
     app.router.add_get("/donation_scene.js", handle_donation_js)
     app.router.add_static("/assets/", OVERLAY_DIR / "assets")
+    return app
+
+
+async def serve_overlay_http(delivery: DonationDelivery | None = None) -> None:
+    from aiohttp import web
+
+    app = create_overlay_app(delivery)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", config.OVERLAY_HTTP_PORT)
@@ -235,3 +276,7 @@ async def serve_overlay_http() -> None:
         "Overlay HTTP сервер запущен на порту %d",
         config.OVERLAY_HTTP_PORT,
     )
+    try:
+        await asyncio.Future()
+    finally:
+        await runner.cleanup()

@@ -1,33 +1,33 @@
 {
   "smetanyaa": {
-    "uses": 47,
-    "wins": 27,
+    "uses": 58,
+    "wins": 31,
     "losses": 0,
-    "current_winstreak": 0,
+    "current_winstreak": 1,
     "current_losestreak": 0,
     "max_winstreak": 5,
     "max_losestreak": 0
   },
   "minazukiayaya": {
-    "uses": 26,
+    "uses": 32,
     "wins": 8,
-    "losses": 10,
+    "losses": 15,
     "current_winstreak": 0,
-    "current_losestreak": 0,
+    "current_losestreak": 5,
     "max_winstreak": 2,
-    "max_losestreak": 4
+    "max_losestreak": 5
   },
   "sannihitoyama": {
-    "uses": 7,
-    "wins": 4,
+    "uses": 9,
+    "wins": 5,
     "losses": 1,
-    "current_winstreak": 2,
+    "current_winstreak": 0,
     "current_losestreak": 0,
-    "max_winstreak": 2,
+    "max_winstreak": 3,
     "max_losestreak": 1
   },
   "pypy_vt": {
-    "uses": 4,
+    "uses": 6,
     "wins": 1,
     "losses": 2,
     "current_winstreak": 0,
@@ -54,11 +54,11 @@
     "max_losestreak": 2
   },
   "wizz_wuzz": {
-    "uses": 42,
-    "wins": 13,
-    "losses": 16,
-    "current_winstreak": 1,
-    "current_losestreak": 0,
+    "uses": 60,
+    "wins": 17,
+    "losses": 21,
+    "current_winstreak": 0,
+    "current_losestreak": 1,
     "max_winstreak": 5,
     "max_losestreak": 4
   },
@@ -72,11 +72,11 @@
     "max_losestreak": 0
   },
   "shaylushai483": {
-    "uses": 13,
-    "wins": 1,
+    "uses": 14,
+    "wins": 2,
     "losses": 10,
-    "current_winstreak": 0,
-    "current_losestreak": 5,
+    "current_winstreak": 1,
+    "current_losestreak": 0,
     "max_winstreak": 1,
     "max_losestreak": 5
   },
@@ -133,5 +133,32 @@
     "current_losestreak": 1,
     "max_winstreak": 0,
     "max_losestreak": 1
+  },
+  "nozh1kkkk": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 0,
+    "current_winstreak": 0,
+    "current_losestreak": 0,
+    "max_winstreak": 0,
+    "max_losestreak": 0
+  },
+  "faizerin": {
+    "uses": 1,
+    "wins": 0,
+    "losses": 1,
+    "current_winstreak": 0,
+    "current_losestreak": 1,
+    "max_winstreak": 0,
+    "max_losestreak": 1
+  },
+  "jixtrim123": {
+    "uses": 2,
+    "wins": 1,
+    "losses": 0,
+    "current_winstreak": 1,
+    "current_losestreak": 0,
+    "max_winstreak": 1,
+    "max_losestreak": 0
   }
 }
